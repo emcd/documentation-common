@@ -20,7 +20,7 @@ Guides SHALL prohibit elapsed wall time as evidence of readiness, ordering, or n
 
 ### Requirement: Coverage as signal with affected-platform validation
 
-Guides SHALL treat coverage as a signal, not a reason for elaborate fixtures or for excluding branches merely because they cannot be exercised locally. Numbering SHALL organize tests and never establish dependencies between them. A green rerun SHALL NOT close an unexplained failure. Genuinely unsupported or explicitly out-of-scope platforms are exempt; supported-but-locally-untestable branches require an affected-platform validation route or a recorded blocker.
+Guides SHALL treat coverage as a signal, not a reason for elaborate fixtures or for excluding branches merely because they cannot be exercised locally. Numbering SHALL order numbered files economically in default serial discovery, cheapest and most fundamental first, but SHALL never establish dependencies between tests. This ordering is a convention, not a guarantee across explicit CLI file selection, collection plugins, or parallel execution. A green rerun SHALL NOT close an unexplained failure. Genuinely unsupported or explicitly out-of-scope platforms are exempt; supported-but-locally-untestable branches require an affected-platform validation route or a recorded blocker.
 
 #### Scenario: Untestable-locally branch gets a validation route
 
