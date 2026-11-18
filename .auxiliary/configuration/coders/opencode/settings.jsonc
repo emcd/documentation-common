@@ -98,6 +98,8 @@
       "cat *": "allow",
       "comm *": "allow",
       "cut *": "allow",
+      "date": "allow",
+      "date *": "allow",
       "df *": "allow",
       "diff *": "allow",
       "du *": "allow",
@@ -141,8 +143,8 @@
       "git stash list": "allow",
       "git stash list *": "allow",
       "git status *": "allow",
-      "git worktree list": "allow",
-      "git worktree list *": "allow",
+      "git worktree": "allow",
+      "git worktree *": "allow",
       "grep *": "allow",
       "head *": "allow",
       "ls *": "allow",
@@ -152,16 +154,26 @@
       "npm run *": "allow",
       "od *": "allow",
       "openspec *": "allow",
+      "printf": "allow",
+      "printf *": "allow",
       "ps *": "allow",
       "pwd *": "allow",
       "readlink *": "allow",
       "rg *": "allow",
       "sed *": "allow",
+      "set": "allow",
+      "set *": "allow",
+      "sleep": "allow",
+      "sleep *": "allow",
       "sort *": "allow",
+      "stat": "allow",
+      "stat *": "allow",
       "tail *": "allow",
       "test *": "allow",
       "true": "allow",
       "true *": "allow",
+      "uname": "allow",
+      "uname *": "allow",
       "uniq *": "allow",
       "wc *": "allow",
       "which *": "allow",
@@ -173,6 +185,9 @@
 
   "formatter": {
     "ruff": {
+      "disabled": true
+    },
+    "uv": {
       "disabled": true
     },
     "prettier": {
