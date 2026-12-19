@@ -7,6 +7,17 @@ and this project follows [Semantic Versioning](https://semver.org/spec/v2.0.0.ht
 
 ## [Unreleased]
 
+## [1.0.10] - 2026-12-19
+
+### Changed
+
+- Testing guidance adopts the smallest-test default with smoke-test
+  justification, prohibits wall-time synchronization, and treats
+  coverage as signal with affected-platform validation.
+- Python release guide requires a passing `qa` run on the exact
+  release commit before tagging release candidates, final releases,
+  and patches.
+
 ## [1.0.9] - 2026-11-14
 
 ### Changed
