@@ -50,6 +50,26 @@ Never use elapsed wall time as evidence of readiness, ordering, or non-occurrenc
 
 Synchronize on the actual condition instead: prefer a handshake the dependency signals, a barrier both sides observe, or a bounded poll of the actual condition. A timeout bounds how long to wait — it never constitutes success, and an expired poll is a failed test. Test deadline logic with a controlled clock, not with real sleeps.
 
+What proves the next step safe? Observe complete publication, not merely
+file creation or a momentarily clean snapshot. When overlap matters,
+acknowledge entry into the critical phase before releasing the other
+actor. For absence claims, establish the observation boundary and show
+the observer can detect the event. A known event is a positive control
+for detection; do not require another live test for every negative
+assertion.
+
+Bound the operation by one deadline; unrelated messages do not renew it.
+Fail immediately on an unexpected matching reply or nontransient error,
+retry only a named transient condition, and preserve the underlying
+failure with sanitized context on exhaustion.
+
+### Resource Ownership and Cleanup
+
+Identify who closes, stops, and reaps each resource, including after
+failure or cancellation. Bound cleanup at the blocking operation. A
+timeout on the caller does not establish that the child exited; report an
+unknown outcome as unresolved.
+
 <a id="public-contracts-and-internal-visibility"></a>
 ## Public Contracts and Internal Visibility
 
@@ -95,9 +115,13 @@ Narrow exceptions remain valid:
   helpers solely to reach internals couples tests to private structure and
   grows unintended public surface.
 - **Hidden global coupling**: Tests should not rely on implicit ordering,
-  process-global state, or residue from previous tests.
+  process-global state, or residue from previous tests. Pass environment
+  and working directory to the child; isolate unavoidable process-wide
+  changes. A lock protects only cooperating readers and writers within
+  its scope.
 - **Broad exception suppression**: Avoid swallowing failures in tests. Keep
-  assertions specific and explicit.
+  assertions specific and explicit. Discarded errors that surface only as
+  timeouts hide deterministic refusals.
 
 <a id="test-organization"></a>
 ## Test Organization
@@ -130,6 +154,12 @@ Recommendations:
 - Use generated data for high-cardinality cases when static fixtures become
   difficult to maintain.
 
+Keep executable fixtures immutable. Pass generated scripts as data to an
+installed interpreter unless direct execution is the contract. For
+deliberate writer overlap, use an independent disposable copy in an
+isolated process; a symlink or hard link is not a copy. Distinct paths or
+runner processes can still share a writable target.
+
 <a id="validation-workflow"></a>
 ## Validation Workflow
 
@@ -161,6 +191,11 @@ When tests are hard to write or unstable:
 3. Reduce fixture complexity and isolate the failing scenario.
 4. Prefer small, composable tests over broad multi-concern tests.
 5. Capture the rationale for unavoidable compromises in `tests/README.md`.
+6. Vary one factor under otherwise matched conditions and confirm each arm
+   reached the relevant phase. A blocked setup or skipped case does not
+   exercise the claim.
+7. Separate reproducing a mechanism, which shows it can cause the symptom,
+   from attribution to an earlier failure.
 
 <a id="language-specific-overlays"></a>
 ## Language-Specific Overlays

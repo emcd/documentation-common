@@ -35,3 +35,40 @@ Guides SHALL direct contributors to pass fakes or mocks through explicit interfa
 
 - **WHEN** a test needs to control a clock, process driver, or other ambient dependency
 - **THEN** it uses a narrow seam (e.g. controlled clock, fake child) while the public API stays unchanged
+
+### Requirement: Causal readiness, single-deadline replies, and positive controls
+
+Guides SHALL require tests to observe the actual transition that makes the next step safe, such as complete publication rather than file creation or a momentarily clean snapshot. When overlap matters, tests SHALL acknowledge entry into the critical phase before releasing another actor. Absence claims SHALL establish the observation boundary and show the observer can detect the event, with a known event as a positive control for detection where applicable. Operations spanning replies SHALL be bounded by one deadline that unrelated messages do not renew; tests SHALL fail immediately on an unexpected matching reply or nontransient error, retry only a named transient condition, and preserve the underlying failure with sanitized context on exhaustion.
+
+#### Scenario: Absence claim backed by a positive control
+
+- **WHEN** a test asserts that an event did not occur
+- **THEN** the test establishes the observation boundary and demonstrates the observer detects a known instance of that event
+
+#### Scenario: Unexpected refusal surfaces instead of timing out
+
+- **WHEN** a reply or error outside the expected set arrives during a bounded exchange
+- **THEN** the test fails immediately under the single operation deadline with the underlying refusal preserved
+
+### Requirement: Resource ownership and bounded cleanup
+
+Guides SHALL require each spawned process, file, lock, and socket in a test to have a named owner responsible for closing, stopping, and reaping it, including after failure or cancellation. Cleanup SHALL be bounded at the blocking operation. A caller timeout SHALL NOT be treated as proof that a child exited; an unknown outcome SHALL be reported as unresolved.
+
+#### Scenario: Cleanup runs on the failure path
+
+- **WHEN** a test fails after spawning a child process
+- **THEN** the owning fixture still stops and reaps the child within its cleanup bound, or reports the outcome unresolved
+
+### Requirement: Immutable fixtures, child-scoped state, and controlled diagnosis
+
+Guides SHALL require executable fixtures to stay immutable: generated scripts SHALL be passed as data to an installed interpreter unless direct execution is the contract, and deliberate writer overlap SHALL use an independent disposable copy in an isolated process. Environment and working directory SHALL be passed to the child rather than mutated globally where avoidable; a lock SHALL be described as protecting only cooperating actors within its scope. Diagnosis SHALL vary one factor under otherwise matched conditions, confirm each arm reached the relevant phase, and separate reproducing a mechanism from attributing an earlier failure.
+
+#### Scenario: Writer overlap isolated on a private copy
+
+- **WHEN** a test deliberately overlaps a writer with execution
+- **THEN** the writable target is an independent disposable copy, not a shared checked-in file, symlink, or hard link
+
+#### Scenario: Blocked setup does not exercise the claim
+
+- **WHEN** a comparison arm never reaches the relevant phase because setup is blocked or the case is skipped
+- **THEN** the comparison makes no claim about the behavior that phase would have exercised

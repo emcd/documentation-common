@@ -18,3 +18,11 @@
 ## 4. Verification
 
 - [x] 4.1 Sphinx build with zero warnings and anchor-ID check on all touched guides
+
+## 5. Causal readiness, ownership, fixtures, and diagnosis (expansion)
+
+- [x] 5.1 Extend readiness guidance with causal publication observation, critical-phase acknowledgement, and positive controls for absence claims
+- [x] 5.2 Bound reply exchanges by one deadline with fail-fast handling of unexpected replies and preserved failures
+- [x] 5.3 Add resource ownership and bounded cleanup guidance, retaining exactly one rendered ID for the new heading
+- [x] 5.4 Require immutable executable fixtures, private disposable copies for deliberate writer overlap, and child-scoped environment and working directory
+- [x] 5.5 Add controlled-comparison diagnosis steps separating mechanism reproduction from historical attribution
