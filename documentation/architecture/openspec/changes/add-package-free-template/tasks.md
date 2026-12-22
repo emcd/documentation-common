@@ -1,7 +1,7 @@
 ## 1. Toolchain comparison (comparison builds only; no template authoring, no extraction work, no moves)
 
-- [ ] 1.1 Build the same docs fixture under a UV-managed locked docs env and a detached Hatch docs env; record lockfile behavior, CI result, and local entrypoint parity
-- [ ] 1.2 Score both against a fixed scorecard (locked deps, CI green, single entrypoint, no duplication) and record the operator decision for ONE default
+- [x] 1.1 Build the same docs fixture under a UV-managed locked docs env and a detached Hatch docs env; record lockfile behavior, CI result, and local entrypoint parity
+- [x] 1.2 Score both against a fixed scorecard (locked deps, CI green, single entrypoint, no duplication) and record the operator decision for ONE default (UV, 2026-12-22)
 
 ## 2. Extraction inventories (read-only; no moves, no registry actions)
 
