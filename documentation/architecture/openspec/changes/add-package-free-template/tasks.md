@@ -5,14 +5,14 @@
 
 ## 2. Extraction inventories (read-only; no moves, no registry actions)
 
-- [ ] 2.1 Record the emcd-agents inventory (commands, modules, resources, workflows, installers, pins, links, trusted-publisher identities)
-- [ ] 2.2 Record the emcd-projects inventory (same surface, plus template workflow inputs and 1.62.x release-line continuity)
-- [ ] 2.3 Record interface-preservation receipts or explicit breaks with migrations for each inventoried interface
-- [ ] 2.4 Inventory credential identities and permissions (never secret values)
+- [x] 2.1 Record the emcd-agents inventory (commands, modules, resources, workflows, installers, pins, links, trusted-publisher identities)
+- [x] 2.2 Record the emcd-projects inventory (same surface, plus template workflow inputs and 1.62.x release-line continuity)
+- [x] 2.3 Record interface-preservation receipts or explicit breaks with migrations for each inventoried interface
+- [x] 2.4 Inventory credential identities and permissions (never secret values)
 
 ## 3. Homes and owners (external prerequisite, decided outside this proposal)
 
-- [ ] 3.1 Confirm recorded homes and owners exist before migration planning (owned outside this change; extraction is a prerequisite for python-project-common and agents-common becoming template consumers)
+- [x] 3.1 Confirm recorded homes and owners exist before migration planning (owned outside this change; extraction is a prerequisite for python-project-common and agents-common becoming template consumers) — confirmed by operator 2026-12-25: `python-agentsmgr` produces `emcd-agents`, `doxite` owns the `emcdproj.website` functionality with templates cut over or cutting over, `git-hooks-common` is owned by Git Hooks Owner
 
 ## 4. Ownership contract and template authoring (gated: reviewed contract plus chosen toolchain default; no merges, no registry actions)
 
