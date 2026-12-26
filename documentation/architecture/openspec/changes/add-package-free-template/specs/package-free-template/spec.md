@@ -34,12 +34,17 @@ Consumer differences SHALL be expressed through Copier answers files and named r
 
 ### Requirement: Reviewed ownership and extension contract
 
-The base template SHALL publish a reviewed ownership and extension contract declaring owned, merged, and preserved file sets, answer-file provenance and coexistence with existing templates, and ownership of docs-env, workflow, and agents configuration files. Template authoring SHALL NOT proceed without the reviewed contract.
+The base template SHALL publish a reviewed ownership and extension contract declaring owned, merged, and preserved file sets, sole-base answer-file provenance (one unsuffixed base answers file per root, selected in place of the language base templates, with only the secondary agents overlay coexisting), and ownership of docs-env, workflow, and agents configuration files. Template authoring SHALL NOT proceed without the reviewed contract.
 
 #### Scenario: Authoring gated on contract
 
 - **WHEN** template authoring is proposed without a reviewed ownership and extension contract
 - **THEN** authoring is blocked until the contract is reviewed
+
+#### Scenario: Alternative base selection
+
+- **WHEN** a project not tied to Python or Rust renders this template
+- **THEN** it records the unsuffixed base answers file for this template and receives no product base template answers file alongside it
 
 ### Requirement: Update fixtures including conflicts
 

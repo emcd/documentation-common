@@ -4,7 +4,7 @@
 
 ## What Changes
 
-- Add a neutral, package-free Copier template owned by `documentation-common` for projects with structured Sphinx documentation and no developed or distributed software. Sphinx is the generator (Intersphinx support decisive); variants ride answers files, not forks.
+- Add a neutral, package-free Copier template owned by `documentation-common` as an alternative base template (selected in place of the Python or Rust base, never layered onto them) for projects with structured Sphinx documentation and no developed or distributed software. Sphinx is the generator (Intersphinx support decisive); variants ride answers files, not forks.
 - Default docs toolchain chosen by comparison (UV-managed locked docs env, decided 2026-12-22; detached Hatch develop env was the compared alternative); the decision is data-driven, not a permanent Hatch-vs-uv matrix.
 - Extract `emcd-agents` and `emcd-projects` into explicit software homes with package code, tests, build/release metadata, and runtime assets together, preserving package-maintainer responsibility by default. Repository homes and accountable owners are decided outside this proposal; extraction is a prerequisite for `python-project-common` and `agents-common` becoming consumers of the template, and this proposal defines the contract that extraction must satisfy (inventory, interface preservation, registry gating).
 - Specify stay-behind boundaries by path and ownership per repository (template/assets/validation stay; package sources, changelogs, publish jobs/credentials, executable builders move). Guardrails prevent re-accumulation (CI boundary checks; anything shipping to PyPI or building an executable lives in a package repo).

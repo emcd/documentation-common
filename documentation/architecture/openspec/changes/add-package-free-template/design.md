@@ -54,7 +54,7 @@ Steps:
 
 ## Ownership and extension contract (task 4.1)
 
-Draft amended after cross-owner review 2026-12-25 (lane reviews received from Agents, Python, Rust, and Git Hooks Owners and folded in). Publication follows Tier-1 review and operator approval; this contract authorizes no template authoring by itself beyond the gated tasks it records.
+Draft amended after cross-owner review 2026-12-25 (lane reviews received from Agents, Python, Rust, and Git Hooks Owners and folded in) and operator correction the same day reframing it as an alternative base template. Publication follows Tier-1 re-review and operator approval; this contract authorizes no template authoring by itself beyond the gated tasks it records.
 
 ### Scope
 
@@ -66,24 +66,23 @@ Sphinx documentation and develop or distribute no software:
   `agents-common`, `rust-project-common`, and later this repository);
 - standalone documentation-only projects generated fresh.
 
-It does **not** layer into the rendered output of the Python or Rust
-product templates. Their consumers keep product-template docs
-ownership; applying both templates downstream would duplicate the
-docs scaffold. Confirmed by all template owners 2026-12-25, with a
-temporal ownership-transfer clarification: adoption by a
-template/infrastructure root is not co-residence. A root adopts this
-template only after its package extraction retires the product-shaped
-pyproject and docs scaffold, so `pyproject.toml`, `documentation/conf.py`,
-`.github/workflows/documenter.yaml`, the pre-commit configuration,
-and the vendored checker each have exactly one writer at a time. At
-adoption the root's product-template answers are scoped so product
-templates no longer render or update those files (for Rust roots,
-`enable_documentation=false` retires the starter docs tree and its
-tester/releaser docs jobs, leaving the package-free documenter caller
-sole writer of the docs publishing surface). Interim package-free-last
-ordering with surfaced conflicts is acceptable only where the rendered
-maintenance guide states it; explicit scoping at adoption is the
-durable rule.
+It is an **alternative base template, not a complement or overlay**:
+a project selects it *instead of* the Python or Rust base template
+when the project is not tied to either language and develops no
+software. It never layers into a product template's rendered output,
+and no downstream product consumer receives both templates. The only
+coexisting template is the secondary agents-common overlay, applied
+on top of whichever base template was selected. Confirmed by all
+template owners 2026-12-25. Template/infrastructure roots follow the
+same substitution rule: a root switches its base template only after
+extraction retires the product-shaped pyproject and docs scaffold, so
+at any moment exactly one base template writes `pyproject.toml`,
+`documentation/conf.py`, `.github/workflows/documenter.yaml`, the
+pre-commit configuration, and the vendored checker. For Rust roots
+that retirement is `enable_documentation=false`, which stops the
+product template rendering its starter docs tree and docs jobs; after
+the switch this template is sole writer of the docs publishing
+surface. Dual-base co-residence is not a supported mode.
 
 This repository remains not a Copier consumer of its own template, and
 self-migration stays a later, separately decided step.
@@ -91,6 +90,9 @@ self-migration stays a later, separately decided step.
 ### Principles
 
 - One neutral template; variants ride answers files only, never forks.
+- Alternative to the language base templates, never a complement or
+  overlay layered onto them; only the secondary agents template
+  coexists with the selected base.
 - Populated output paths stay byte-identical across extraction moves.
 - Canonical common guides are linked (floating `v1`), never copied
   into consumers; the shared-docs URL contract is verified against
@@ -123,15 +125,15 @@ publishing identities (environment names only, never secret values).
 
 | Path | Notes |
 | --- | --- |
-| `pyproject.toml` | Docs-only UV shape: project metadata, `docs` dependency group, `package = false`. Only for roots with no developed software, and only as sole writer after the ownership transfer above. |
+| `pyproject.toml` | Docs-only UV shape: project metadata, `docs` dependency group, `package = false`. Rendered only when this template is the selected base. |
 | `uv.lock` | Generated lock, committed; `--locked` builds only. |
 | `documentation/conf.py` | Static version (no package import), MyST plus heading anchors, per this repo's deliberate divergences. |
 | `documentation/index.md` | Toctree including the consumer's own guides; common guides linked remotely, not vendored. |
 | `documentation/_static/` | Theme overrides only if the scaffold needs them. |
 | `.github/workflows/documenter.yaml` | Caller of the reusable publisher workflow at the `@gha-1` float (docs-only callers may omit `doxite-version`, default exact pin). Inputs: `include-reports: false`, `python-version: '3.12'`, production pattern `inputs.production || github.ref_type == 'tag'` verbatim. Known boundary gaps (Python lane work at authoring; recorded prerequisite): the reusable currently prepares Hatch and unconditionally runs `hatch --env develop run docsgen` before its version lookup, so a fresh UV-only render cannot complete generate even with an explicit version. Docs-only support requires the reusable to gain both (a) an optional explicit `project-version` input (empty preserves hatch derivation byte-for-byte for product callers; the name avoids collision with the existing `doxite-version` publisher pin; package-free callers pass their track version explicitly) and (b) an optional `docs-command` input: when set, the generate job runs pinned `astral-sh/setup-uv` and executes the caller-supplied locked entrypoint verbatim, producing `.auxiliary/artifacts/sphinx-html`, the output discovery path `doxite update` consumes today; when empty, `hatch docsgen` runs exactly as today. This keeps UV and Sphinx specifics template-owned instead of duplicating the maintenance-guide command inside the reusable. The Python lane owns the reusable extension through its Tier-1 at authoring time; this template owns the rendered lock, dependency group, documented locked commands, and caller inputs. No caller-side workaround. Note for rendered guides: doxite production mode requires HEAD to be the exact peeled `v<version>` tag; branch backfills in production mode fail by design. |
 | `.auxiliary/configuration/doxite/general.toml` | Canonical fresh configuration for the publisher. Legacy `.auxiliary/configuration/website.toml` remains a read-only input shim for existing roots only; fresh roots never render both (dual-config is an error downstream). |
-| `.auxiliary/configuration/copier-answers--package-free.yaml` | This template's answers file and provenance (see below). |
-| `.auxiliary/configuration/pre-commit.yaml` | Fleet-path shared hooks wiring (installed with `pre-commit install -c`), including the fixup guard checker vendored at `.auxiliary/scripts/check-fixup-push.py` by pinned sha256. Sole writer after ownership transfer. No root-level `.pre-commit-config.yaml` in any consumer class. |
+| `.auxiliary/configuration/copier-answers.yaml` | The sole base answers file (see below). |
+| `.auxiliary/configuration/pre-commit.yaml` | Fleet-path shared hooks wiring (installed with `pre-commit install -c`), including the fixup guard checker vendored at `.auxiliary/scripts/check-fixup-push.py` by pinned sha256. No root-level `.pre-commit-config.yaml` in any consumer class. |
 | `documentation/maintenance.md` | Rendered maintainer notes: layout, build commands, workflow gates, sync checklist. |
 
 ### Merged file sets (template contributes, consumer content preserved)
@@ -158,32 +160,41 @@ publishing identities (environment names only, never secret values).
 - Consumer workflows beyond the documenter caller, and consumer
   scripts under `.auxiliary/scripts/` other than the vendored checker.
 
-### Answer-file provenance and coexistence
+### Answer-file provenance
 
-- Each consumer root that uses multiple Copier templates keeps one
-  answers file per template, named by template (`--agents`,
-  `--package-free`, product-template answers at their established
-  paths). No answers file renders another template's questions.
+- There is exactly one base answers file per root:
+  `.auxiliary/configuration/copier-answers.yaml`, unsuffixed. It
+  belongs to whichever base template generated the root — Python,
+  Rust, or package-free — and its recorded `_src_path` names that
+  template. A root never carries two base answers files, and a base
+  answers file is never suffixed by template name. The only suffixed
+  answers file is the secondary overlay's:
+  `.auxiliary/configuration/copier-answers--agents.yaml`.
 - Package-free questions stay minimal: project name, documentation
   major line, site URL/title where not derivable from the repository.
-  Repository identity already answered for another template is read
-  from that template's answers file by the update runbook, never
-  re-asked into a conflicting second source. The runbook names the
-  identity source file per root class (product answers or agents
-  answers, both carrying project name today and agreeing); a future
-  divergence between them is a conflict to surface, never a silent pick.
-- Update order for multi-template roots is documented in the rendered
-  maintenance guide: product/agent templates first by their own
-  runbooks, package-free last, then `agentsmgr populate` after
-  package-free when both ran in one session so populate sees the final
-  tree shape; conflicts surface (task 4.3 fixtures prove local-only,
+  For a fresh root those identities live in its base answers file.
+  When a template/infrastructure root switches base templates after
+  extraction, recorded identity values migrate into the same base
+  answers file and its `_src_path` changes to the new template; the
+  runbook names that migration explicitly. The base answers file is
+  authoritative for base questions; if the agents answers mirror an
+  identity value differently, that divergence is a conflict to
+  surface, never a silent pick.
+- Update order in any root is: update the selected base template by
+  its runbook, then run `agentsmgr populate` for the secondary
+  overlay. There is no second base template to order against.
+  Conflicts surface (task 4.3 fixtures prove local-only,
   upstream-only, and conflicting edits).
 
 ### Workflow and agents-file ownership
 
-- `.github/workflows/documenter.yaml` is owned above. Tester and
-  releaser workflows for template/infrastructure roots remain owned
-  by their product templates, not this template.
+- `.github/workflows/documenter.yaml` is owned above. A package-free
+  root acquires no tester or releaser workflows, because no product
+  template is selected for it; its validation surface is the
+  documenter caller plus the shared pre-commit hooks. Template
+  repositories keep their reusable workflows as template-source
+  infrastructure, independent of which base template dogfoods the
+  root itself.
 - Agent entrypoints, skills, coder configuration, discovery
   symlinks, the managed `.git/info/exclude` block, and the `openspec`
   symlink stay owned by agents-common populate (`agentsmgr populate`),
@@ -214,9 +225,9 @@ publishing identities (environment names only, never secret values).
 - The migration-only installer is not vendored and not part of any
   template pin. Hook changes reach consumers only through template
   syncs (Git Hooks Owner remit).
-- Ownership transfer includes hook wiring explicitly: at adoption the
-  root's product-template answers are scoped so product templates no
-  longer render or update `.auxiliary/configuration/pre-commit.yaml`
+- Base substitution includes hook wiring: after a root switches base
+  templates, the product template is no longer selected, so it no
+  longer renders or updates `.auxiliary/configuration/pre-commit.yaml`
   or the vendored checker path. This template then is sole writer of
   the hooks wiring and of checker pin bumps (rev plus sha256 together).
 
@@ -246,11 +257,14 @@ not satisfy 4.4.
 
 ### Open questions for reviewers
 
-Resolved 2026-12-25 by the owning lanes: scope boundary and temporal
-ownership transfer, README exclusion for roots, tester wiring staying
-product-owned (Rust), answers naming and populate coexistence
-conditions (Agents), checker two-part pin format (Git Hooks), and
-documenter caller inputs except the version-source gap below (Python).
+Resolved 2026-12-25 by the owning lanes, as corrected by operator
+feedback the same day: alternative-base scope (selected in place of
+the language base templates, never a complement or overlay),
+README exclusion for roots, tester wiring staying product-owned
+(Rust), sole unsuffixed base answers file with populate coexistence
+conditions for the secondary agents overlay (Agents), checker
+two-part pin format (Git Hooks), and documenter caller inputs except
+the reusable build/version supports below (Python).
 
 Remaining:
 
