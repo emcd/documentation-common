@@ -133,7 +133,6 @@ publishing identities (environment names only, never secret values).
 | `documentation/conf.py` | Static version (no package import), MyST plus heading anchors, per this repo's deliberate divergences. |
 | `documentation/index.md` | Toctree including the consumer's own guides; common guides linked remotely, not vendored. |
 | `documentation/_static/` | Theme overrides only if the scaffold needs them. |
-| `.auxiliary/configuration/doxite/general.toml` | Canonical fresh configuration for the publisher. Legacy `.auxiliary/configuration/website.toml` remains a read-only input shim for existing roots only; fresh roots never render both (dual-config is an error downstream). |
 | `.auxiliary/configuration/copier-answers.yaml` | The sole base answers file (see below). |
 | `.auxiliary/configuration/pre-commit.yaml` | Fleet-path shared hooks wiring (installed with `pre-commit install -c`), including the fixup guard checker vendored at `.auxiliary/scripts/check-fixup-push.py` by pinned sha256. No root-level `.pre-commit-config.yaml` in any consumer class. |
 | `documentation/maintenance.md` | Rendered maintainer notes: layout, build commands, workflow gates, sync checklist. |
@@ -141,7 +140,12 @@ publishing identities (environment names only, never secret values).
 ### Deferred publication surface
 
 The initial template renders no documenter caller and publishes no
-website. Instances ship no packages or API documentation, so they
+website. Publisher configuration is deferred with it: the template
+renders neither `.auxiliary/configuration/doxite/general.toml` nor
+`.auxiliary/configuration/website.toml`, because a generated canonical
+config would shadow an adopting root's retained legacy config (the
+publisher prefers valid canonical configuration and warns on the
+ignored legacy file rather than failing). Instances ship no packages or API documentation, so they
 have none of the GitHub Pages publishing need that Python and Rust
 product instances have. This template deliberately does not depend
 on the `python-project-common` reusable documenter workflow: that
@@ -179,6 +183,11 @@ on its current caller independently; self-migration remains later.
 - Consumer workflows (all of them while publication is deferred), and
   consumer scripts under `.auxiliary/scripts/` other than the vendored
   checker.
+- Publisher configuration at either established path,
+  `.auxiliary/configuration/website.toml` and
+  `.auxiliary/configuration/doxite/general.toml`. Both are
+  consumer-owned while publication is deferred; existing roots keep
+  whichever they already have, untouched.
 
 ### Answer-file provenance
 
@@ -266,9 +275,10 @@ Update fixtures cover local-only edits (preserved), upstream-only
 template changes (applied), and conflicting edits (surfaced, no
 silent loss). Fresh renders must build docs with no
 project package installed or imported, with no publish surface at
-all, and shared-docs URL compliance is checked against the real
-inventory (`objects.inv` resolution, canonical floating-major links,
-no copied standards). Task 4.4 verification for the initial template
+all, no generated publisher configuration at either established
+config path, and shared-docs URL compliance is checked against the
+real inventory (`objects.inv` resolution, canonical floating-major
+links, no copied standards). Task 4.4 verification for the initial template
 is the locked build of a fresh render; if the deferred publication
 surface is later added, its own change gates integrated hosted
 generate completion at that time.
