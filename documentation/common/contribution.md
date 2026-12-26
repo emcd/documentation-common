@@ -62,7 +62,8 @@ guides above:
   [Python releases](releases-python.md) ·
   [Python architecture](architecture-python.md) ·
   [Python automatic formatting](python-autoformat.md)
-- [Rust practices](practices-rust.md)
+- [Rust practices](practices-rust.md) ·
+  [Rust releases](releases-rust.md)
 - [TOML practices](practices-toml.md)
 - [Latin-derived verb vocabulary](nomenclature-latin.md) ·
   [Germanic vocabulary](nomenclature-germanic.md)

@@ -11,7 +11,6 @@ The related routing changes (agents entrypoint sentence and standards list) live
 - Keep every existing heading and anchor unchanged.
 
 **Non-Goals:**
-- No `releases-rust.md` in this change (follow-up, co-designed).
 - No agents-template routing changes (Agents lane).
 - No changes to Python overlay text, which already states the stronger mechanics.
 
@@ -20,6 +19,7 @@ The related routing changes (agents entrypoint sentence and standards list) live
 - **Generalize the Tier-1-hardened Python pattern, not the original time-based wording:** positive selection by branch, head SHA, and push event; explicit completed/success conclusion; stop on missing, ambiguous, mismatched, or failed runs; tag the verified SHA and push only the intended tag ref. Alternative (copying the Python guide's time-based selection) rejected: Tier-1 already found that shape accepts another branch's green run.
 - **Generic wording, overlay mechanics:** the common guide names the QA workflow and run identity abstractly; workflow names and CLI spellings stay in language overlays. Alternative (naming GitHub CLI flags in the common guide) rejected: Rust and Python overlays own their spellings.
 - **One narrow change for the generic guide only:** Rust overlay authoring needs Rust-lane specifics (downstream tester naming versus the shared tester reusable and float, cargo version/tag sync, releaser triggers) and is sequenced after this lands. Alternative (bundling a guessed Rust overlay now) rejected.
+- **Bundled Rust overlay after specifics supplied:** once the Rust Template Owner supplied the qa event-selection caveat, single-field cargo version sync, releaser dry-run semantics, manual alpha shape, and ARM macOS requirement, the overlay joined this change instead of a second cycle, so the generic guide references both overlays from first publication and agents staging can take both guides in one re-stage. Alternative (generic-only first) rejected after specifics arrived: no guessing risk remained.
 
 ## Risks / Trade-offs
 

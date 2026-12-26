@@ -5,7 +5,8 @@ The Python release guide now gates every tag on a passing QA run for the exact c
 ## What Changes
 
 - `releases.md`: strengthen the Pre-Release Quality Gate with the universal exact-commit rule (push the branch first, positively select the QA workflow push run for that branch and head SHA, require completed success explicitly, stop on missing, ambiguous, mismatched, or nonzero results, and tag only the verified SHA); mirror tag-target verification in Branching and Tagging; insert the same gate between patch development and patch tagging.
-- No new guide in this change. A Rust overlay (`releases-rust.md`) follows as a separate change co-designed with the Rust Template Owner once the generic gate lands; agents-template routing for the generic guide is the Agents lane's separate change.
+- `releases-rust.md` (new): Rust overlay mirroring the Python release structure with Rust specifics supplied by the Rust Template Owner (qa workflow run selection by branch event, single Cargo version field and tag sync, signed annotated tags, releaser tag/dry-run semantics, manual alpha checkpoints that really publish), wired through the site index, contribution overlay list, and the generic guide's overlay references.
+- Agents-template routing for the new guides is the Agents lane's separate change.
 
 ## Capabilities
 
@@ -19,5 +20,5 @@ The Python release guide now gates every tag on a passing QA run for the exact c
 
 ## Impact
 
-- Affects `documentation/common/releases.md` only (prose guide; no heading or anchor changes, no URLs).
+- Affects `documentation/common/releases.md`, new `documentation/common/releases-rust.md`, `documentation/index.md`, and `documentation/common/contribution.md` (prose guides; new guide anchors only, no existing anchor changes, no existing URLs).
 - Downstream: `agents-common` staged copies re-ingest the strengthened guide on their next re-stage; agents-template routing lands on that lane separately.

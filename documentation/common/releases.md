@@ -16,8 +16,9 @@
 # Releases
 
 This guide defines language-neutral release expectations and lifecycle
-checkpoints. For Python-specific release commands and changelog mechanics, see
-the [Python release guide](releases-python.md).
+checkpoints. For language-specific release commands and mechanics, see
+the [Python release guide](releases-python.md) and the
+[Rust release guide](releases-rust.md).
 
 The project follows [semantic versioning](https://semver.org/) for release
 versioning.
@@ -117,5 +118,7 @@ After publication:
 <a id="language-specific-overlays"></a>
 ## Language-Specific Overlays
 
-- [Python release guide](releases-python.md) - Python-specific release commands
-  and changelog workflow.
+- [Python release guide](releases-python.md) - Python-specific release
+  commands and changelog workflow.
+- [Rust release guide](releases-rust.md) - Rust-specific release
+  commands and changelog workflow.

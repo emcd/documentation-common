@@ -26,6 +26,7 @@ common/practices-toml
 common/python-autoformat
 common/releases
 common/releases-python
+common/releases-rust
 common/requirements
 common/style
 common/tests

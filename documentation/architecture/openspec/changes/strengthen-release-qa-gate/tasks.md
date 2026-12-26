@@ -7,3 +7,8 @@
 ## 2. Verification
 
 - [x] 2.1 Sphinx build with zero warnings and anchor check on the touched guide (no heading or anchor changes)
+
+## 3. Rust overlay
+
+- [x] 3.1 Author releases-rust.md mirroring the Python structure with Rust specifics from the Rust Template Owner
+- [x] 3.2 Wire the overlay through releases.md references, site index toctree, and contribution overlay list
