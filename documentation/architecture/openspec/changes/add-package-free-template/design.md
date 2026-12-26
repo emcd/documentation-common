@@ -74,11 +74,12 @@ and no downstream product consumer receives both templates. The only
 coexisting template is the secondary agents-common overlay, applied
 on top of whichever base template was selected. Confirmed by all
 template owners 2026-12-25. Template/infrastructure roots follow the
-same substitution rule: a root switches its base template only after
-extraction retires the product-shaped pyproject and docs scaffold, so
-at any moment exactly one base template writes `pyproject.toml`,
-`documentation/conf.py`, the pre-commit configuration, and the
-vendored checker. For Rust roots that retirement is
+same substitution rule: a root switches its base template only once
+extraction retirement of the product-shaped pyproject and docs
+scaffold is done or lands in the same reviewed change, so at any
+moment exactly one base template writes `pyproject.toml`,
+`documentation/conf.py`, and the pre-commit configuration. For Rust
+roots that retirement is
 `enable_documentation=false`, which stops the product template
 rendering its starter docs tree and docs jobs; after the switch this
 template is sole writer of that retired scaffold surface. Dual-base
@@ -117,8 +118,7 @@ self-migration stays a later, separately decided step.
   remaining `emcdproj` core is website-serving scaffolding only and
   retires with the package at dissolution.
 - `git-hooks-common` is owned by Git Hooks Owner; releases are exact
-  immutable tags (`v1.0.0` current), consumers pin by `rev` and
-  vendored sha256.
+  immutable tags (`v1.0.0` current), consumers pin by exact `rev`.
 
 Extraction inventories and receipts (tasks 2.1–2.4) are recorded in
 the `documentation-common` notebook artifacts, including trusted
@@ -134,7 +134,7 @@ publishing identities (environment names only, never secret values).
 | `documentation/index.md` | Toctree including the consumer's own guides; common guides linked remotely, not vendored. |
 | `documentation/_static/` | Theme overrides only if the scaffold needs them. |
 | `.auxiliary/configuration/copier-answers.yaml` | The sole base answers file (see below). |
-| `.auxiliary/configuration/pre-commit.yaml` | Fleet-path shared hooks wiring (installed with `pre-commit install -c`), including the fixup guard checker vendored at `.auxiliary/scripts/check-fixup-push.py` by pinned sha256. No root-level `.pre-commit-config.yaml` in any consumer class. |
+| `.auxiliary/configuration/pre-commit.yaml` | Fleet-path shared hooks wiring (installed with `pre-commit install -c`), including the fixup guard consumed from `emcd/git-hooks-common` at an exact immutable `rev`. No root-level `.pre-commit-config.yaml` in any consumer class. |
 | `documentation/maintenance.md` | Rendered maintainer notes: layout, build commands, workflow gates, sync checklist. |
 
 ### Deferred publication surface
@@ -164,8 +164,10 @@ on its current caller independently; self-migration remains later.
 | Path | Rule |
 | --- | --- |
 | `.gitignore`, `.auxiliary/.gitignore` | Template lines unioned with consumer lines; scratch entries `/scribbles/` and `/temporary/` under `.auxiliary/` always present (task-template `todos/2`). Conflicts surface; never silently dropped. |
-| `README.md` | Excluded entirely for template/infrastructure roots: root READMEs are consumer-owned prose interleaved with product catalog and badge blocks, and any scaffold creates recurring three-way conflict surface. Fresh standalone projects only may receive the scaffold. |
+| `README.md` | Seeded for fresh projects via `_skip_if_exists`; existing root READMEs are consumer-owned prose (template/infrastructure roots keep theirs, including product catalog and badge blocks) and are preserved untouched on update, so the scaffold never creates recurring three-way conflict surface. |
 | `CHANGELOG.md` | Fresh projects get the Keep-a-Changelog skeleton; existing consumer changelogs are preserved untouched. |
+| `LICENSE.txt`, `.editorconfig`, `.gitattributes` | Fresh projects get the fleet seeds via `_skip_if_exists`; existing consumer versions are preserved untouched on copy and update, so an existing license (and its copyright holder) and consumer editor/filter settings survive adoption coherently. Keeping the seeded LFS filters in `.gitattributes` requires Git LFS installed (`git lfs install`); absent a deliberate decision to keep them, a fresh root may remove the lines. First-copy adoption into an existing root retains the consumer versions by this same skip. |
+| `.gitignore`, `.auxiliary/.gitignore` (first copy) | A first copy over an existing tree overwrites both ignore files with the template lines (copy semantics, no merge); the migration procedure therefore requires deliberate union against the checkpoint: every consumer ignore line is reviewed and retained alongside the template lines, with `/scribbles/` and `/temporary/` always present. Updates three-way merge thereafter. |
 
 ### Preserved file sets (never rendered or updated by this template)
 
@@ -181,8 +183,7 @@ on its current caller independently; self-migration remains later.
   guides live remotely), `documentation/architecture/**` (consumer
   specs and designs), and any consumer-authored guides.
 - Consumer workflows (all of them while publication is deferred), and
-  consumer scripts under `.auxiliary/scripts/` other than the vendored
-  checker.
+  consumer scripts under `.auxiliary/scripts/`.
 - Publisher configuration at either established path,
   `.auxiliary/configuration/website.toml` and
   `.auxiliary/configuration/doxite/general.toml`. Both are
@@ -241,26 +242,20 @@ on its current caller independently; self-migration remains later.
 
 ### Shared hooks
 
-- The fixup guard pin is two-part: an exact immutable `rev` tag
-  (current `v1.0.0`; never abbreviated, never floating) locating the
-  release whose `SHA256SUMS.txt` is authoritative, and the full
-  64-hex sha256 of the vendored checker (current
-  `2914f68d2a8dd4679f6348ce9176112903fd2567949abeb5631473c83a36ed75`).
-  Template lanes do not runtime-consume the rev; they vendor checker
-  bytes taken from the exact-rev release and pin them by sha256.
-  Direct rev consumption is the non-template path.
-- Verification: check the canonical source against that release's
-  `SHA256SUMS.txt`, then cmp or digest-compare the copied
-  destination. Bump rev and sha together only via template sync;
-  never hand-edit the vendored checker downstream.
-- The migration-only installer is not vendored and not part of any
+- The fixup guard is consumed directly from `emcd/git-hooks-common`
+  at an exact immutable `rev` tag (current `v1.0.0`; never abbreviated,
+  never floating), wired in the rendered pre-commit configuration.
+  This supersedes the earlier two-part vendored pin (operator decision
+  2026-12-28): no checker bytes are vendored into consumers.
+- Rev bumps arrive only through template syncs; consumers never track
+  a floating ref. The migration-only installer is not part of any
   template pin. Hook changes reach consumers only through template
   syncs (Git Hooks Owner remit).
 - Base substitution includes hook wiring: after a root switches base
   templates, the product template is no longer selected, so it no
-  longer renders or updates `.auxiliary/configuration/pre-commit.yaml`
-  or the vendored checker path. This template then is sole writer of
-  the hooks wiring and of checker pin bumps (rev plus sha256 together).
+  longer renders or updates `.auxiliary/configuration/pre-commit.yaml`.
+  This template then is sole writer of the hooks wiring and of hook
+  pin bumps.
 
 ### Verification fixtures (task 4.3–4.6, planned)
 
@@ -291,7 +286,8 @@ in place of the language base templates, never a complement or
 overlay), README exclusion for roots, tester wiring staying
 product-owned (Rust), sole unsuffixed base answers file with populate
 coexistence conditions for the secondary agents overlay (Agents),
-checker two-part pin format (Git Hooks), and no reciprocal dependency
+checker consumption by exact remote rev (operator decision
+2026-12-28), and no reciprocal dependency
 on the Python lane reusable publisher workflow (publication deferred;
 an owned reusable may be added later if a publishing need appears).
 

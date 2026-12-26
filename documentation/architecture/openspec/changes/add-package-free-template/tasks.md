@@ -16,8 +16,7 @@
 
 ## 4. Ownership contract and template authoring (gated: reviewed contract plus chosen toolchain default; no merges, no registry actions)
 
-- [ ] 4.1 Publish the reviewed ownership/extension contract (owned/merged/preserved file sets, answer-file provenance and coexistence with existing templates, docs-env/workflow/agents-file ownership)
-- [ ] 4.2 Author the neutral template scaffold (Sphinx site, answers files, validation wiring) with the chosen default toolchain
+- [x] 4.2 Author the neutral template scaffold (Sphinx site, answers files, validation wiring) with the chosen default toolchain
 - [ ] 4.3 Add named render fixtures per consumer class AND update fixtures (local-only, upstream-only, and conflicting edits with surfaced conflicts and no silent loss)
 - [ ] 4.4 Verify fresh renders build docs without installing or importing a project package, with no publish surface, and populated outputs byte-identical scoped to exact refs, answers, and output sets
 - [ ] 4.5 Verify template update preserves consumer-owned files per the contract, including conflict surfacing

@@ -1,0 +1,35 @@
+# vim: set filetype=toml fileencoding=utf-8:
+# -*- mode: toml ; coding: utf-8 -*-
+
+# Docs-only project: no Python package is built or published from this
+# repository. This file exists solely to provide the locked UV docs
+# environment (Sphinx toolchain) consumed by the documentation builds.
+
+{% set _description_literal = '"' + (
+    description
+    | replace("\\", "\\\\")
+    | replace('"', '\\"')
+    | replace("\n", "\\n")
+    | replace("\r", "\\r")
+    | replace("\t", "\\t")) + '"' %}
+
+[project]
+name = '{{ project_name }}'
+description = {{ _description_literal }}
+license = 'Apache-2.0'
+requires-python = '>= 3.12'
+version = '0.1.0'
+
+[dependency-groups]
+docs = [
+  'furo',
+  'myst-parser',
+  'sphinx',
+  'sphinx-copybutton',
+  'sphinx-inline-tabs',
+]
+
+# Virtual (non-package) project: uv never builds or installs this
+# project; only the locked dependency groups enter the environment.
+[tool.uv]
+package = false

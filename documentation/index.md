@@ -7,6 +7,7 @@ and guidance, plus language-specific overlays.
 :maxdepth: 2
 
 maintenance
+applying-template-updates
 changelog
 common/architecture
 common/architecture-python

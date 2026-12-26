@@ -1,0 +1,81 @@
+_min_copier_version: "9.0"
+
+_answers_file: .auxiliary/configuration/copier-answers.yaml
+_subdirectory: template
+_templates_suffix: .jinja
+
+# Project-owned; existing files are preserved untouched on copy and
+# update. The README scaffold seeds fresh projects only.
+_skip_if_exists:
+  - CHANGELOG.md
+  - README.md
+  - LICENSE.txt
+  - .editorconfig
+  - .gitattributes
+
+_message_after_copy: |
+    Project created from the documentation-common package-free template.
+
+    Next: generate the locked docs environment (`uv lock`), install the
+    shared hooks (`pre-commit install -c
+    .auxiliary/configuration/pre-commit.yaml`), and build the docs with
+    the locked entrypoint documented in `documentation/maintenance.md`.
+    Migrating an existing root instead? Read the application guide at
+    https://github.com/emcd/documentation-common/blob/master/documentation/applying-template-updates.md
+    before rendering.
+
+_message_after_update: |
+    Template update rendered. Before committing: review conflicts first,
+    refresh the lock if `pyproject.toml` changed, rebuild the docs, and
+    confirm the hook pins still name exact releases. The application
+    guide at
+    https://github.com/emcd/documentation-common/blob/master/documentation/applying-template-updates.md
+    carries the full procedure, including rollback.
+
+project_name:
+    type: str
+    help: Project directory or Git repository name
+    validator: >-
+        {% if not (project_name | regex_search("^[a-z]([a-z0-9-]*[a-z0-9])?$")) %}
+        Project name must start with a letter, end with a letter or
+        number, and contain only lowercase letters, numbers, and hyphens
+        {% endif %}
+
+description:
+    type: str
+    help: Brief project description
+    default: ""
+
+mascot_glyph:
+    type: str
+    help: Mascot glyph prefixing the README blurb (empty for none)
+    default: ""
+
+documentation_major:
+    type: int
+    help: Major line of the common guides to link (floating v<major> alias)
+    default: 1
+    validator: >-
+        {% if documentation_major < 1 %}
+        Documentation major line must be a positive integer
+        {% endif %}
+
+gh_owner:
+    type: str
+    help: GitHub repository owner
+    default: 'emcd'
+    validator: >-
+        {% if not (gh_owner | regex_search("^[a-z0-9]([a-z0-9-]*[a-z0-9])?$")) %}
+        GitHub owner must start and end with a lowercase letter or
+        number and contain only lowercase letters, numbers, and hyphens
+        {% endif %}
+
+author_name:
+    type: str
+    help: Documentation author name
+    default: 'Eric McDonald'
+
+year_of_origin:
+    type: int
+    help: Year project was started
+    default: "{{ '%Y' | strftime }}"

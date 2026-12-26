@@ -1,0 +1,72 @@
+# Maintenance
+
+Notes for maintainers working in this repository. Readers need only the
+project README at the repository root, seeded on first copy by this
+template and consumer-owned thereafter.
+
+## Repository layout
+
+- `documentation/` — Sphinx site sources (Markdown with MyST).
+  `documentation/architecture/` is excluded from the build and holds
+  consumer specs, designs, and the `openspec` symlink target.
+- `pyproject.toml` and `uv.lock` — the locked UV documentation
+  environment. The project is virtual (`package = false`): nothing is
+  built or installed from this repository itself. The `[project]`
+  version in `pyproject.toml` is the single version source; the Sphinx
+  configuration reads it from there.
+- `.auxiliary/configuration/` — Copier answers (the sole base answers
+  file) and the shared pre-commit wiring.
+
+## First-time setup
+
+Generate the committed lockfile and install the shared hooks from the
+fleet-path configuration:
+
+```sh
+uv lock
+pre-commit install -c .auxiliary/configuration/pre-commit.yaml
+```
+
+The fixup-guard hook is consumed directly from `emcd/git-hooks-common`
+at the exact immutable release `v1.0.0` pinned in the pre-commit
+configuration. Never repoint it at a floating ref; release bumps arrive
+only through template syncs.
+
+## Building the documentation
+
+Builds run through the locked docs group; never build from an unlocked
+or ad-hoc environment:
+
+```sh
+uv run --locked --group docs sphinx-build -E -b linkcheck \
+    -d .auxiliary/caches/sphinx \
+    documentation .auxiliary/artifacts/sphinx-linkcheck
+uv run --locked --group docs sphinx-build -a \
+    -d .auxiliary/caches/sphinx \
+    documentation .auxiliary/artifacts/sphinx-html
+```
+
+Both builds must complete with zero warnings. Build output lands in
+ignored scratch directories; never commit it.
+
+## Template sync checklist
+
+1. Update the selected base template with Copier. The base answers file
+   at `.auxiliary/configuration/copier-answers.yaml` is authoritative
+   for base questions.
+2. Resolve any conflicts explicitly. Consumer-owned files (root README,
+   `CHANGELOG.md`, `documentation/architecture/**`, agent and coder
+   configuration, consumer workflows) are preserved untouched; merged
+   files (both `.gitignore` files) union without silently dropping
+   consumer lines.
+3. If `pyproject.toml` changed, re-run `uv lock`, review the lock diff,
+   and commit the lock together with `pyproject.toml`.
+4. Confirm every hook `rev` still names an exact immutable release.
+5. Rebuild the documentation with the locked entrypoint; zero warnings.
+
+## Publication
+
+This template renders no publication surface: no documenter caller and
+no publisher configuration. Site publication is deferred by design; do
+not add one-off publishing wiring here. If a publishing need is
+demonstrated later, it arrives as a separate reviewed change.

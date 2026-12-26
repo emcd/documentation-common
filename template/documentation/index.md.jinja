@@ -1,0 +1,29 @@
+# {{ project_name }}
+{% if description %}
+{{ description }}
+{% endif %}
+Structured documentation for `{{ project_name }}`. This site is the
+project's own guide collection; shared fleet standards are linked
+remotely from the common documentation site, never copied in.
+
+```{toctree}
+:maxdepth: 2
+
+maintenance
+```
+
+## Common guides
+
+Shared `emcd/` standards live at the canonical documentation site,
+pinned to the floating `v{{ documentation_major }}` major line:
+
+- [Testing guide](https://emcd.github.io/documentation-common/v{{ documentation_major }}/sphinx-html/common/tests.html)
+- [Release guide](https://emcd.github.io/documentation-common/v{{ documentation_major }}/sphinx-html/common/releases.html)
+- [Contribution guide](https://emcd.github.io/documentation-common/v{{ documentation_major }}/sphinx-html/common/contribution.html)
+- [Environment guide](https://emcd.github.io/documentation-common/v{{ documentation_major }}/sphinx-html/common/environment.html)
+- [Style guide](https://emcd.github.io/documentation-common/v{{ documentation_major }}/sphinx-html/common/style.html)
+
+## Indices
+
+- {ref}`genindex`
+- {ref}`search`
