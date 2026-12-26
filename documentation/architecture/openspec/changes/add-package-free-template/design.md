@@ -275,21 +275,17 @@ generate completion at that time.
 
 ### Open questions for reviewers
 
-Resolved 2026-12-25 by the owning lanes, as corrected by operator
-feedback the following day: alternative-base scope (selected in place
-of the language base templates, never a complement or overlay),
-README exclusion for roots, tester wiring staying product-owned
-(Rust), sole unsuffixed base answers file with populate coexistence
-conditions for the secondary agents overlay (Agents), checker
-two-part pin format (Git Hooks), and no reciprocal dependency on the
-Python lane reusable publisher workflow (publication deferred; an
-owned reusable may be added later if a publishing need appears).
+Resolved 2026-12-25 by the owning lanes, as corrected and confirmed
+by operator feedback 2026-12-25/26: alternative-base scope (selected
+in place of the language base templates, never a complement or
+overlay), README exclusion for roots, tester wiring staying
+product-owned (Rust), sole unsuffixed base answers file with populate
+coexistence conditions for the secondary agents overlay (Agents),
+checker two-part pin format (Git Hooks), and no reciprocal dependency
+on the Python lane reusable publisher workflow (publication deferred;
+an owned reusable may be added later if a publishing need appears).
 
 Remaining:
 
-1. Operator: confirm the deferred-publication boundary — no
-   documenter caller or Pages surface in the initial template, with
-   this repository owning a reusable documenter workflow later only
-   if an instance demonstrates a publishing need.
-2. All owners: re-review this amended draft. Agents Owner and Python
+1. All owners: re-review this amended draft. Agents Owner and Python
    Template Owner each offered re-review of the amended text.
