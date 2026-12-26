@@ -12,3 +12,8 @@
 
 - [x] 3.1 Author releases-rust.md mirroring the Python structure with Rust specifics from the Rust Template Owner
 - [x] 3.2 Wire the overlay through releases.md references, site index toctree, and contribution overlay list
+
+## 4. Python alpha alignment
+
+- [x] 4.1 Align Alpha Checkpoint run selection, verification, tagging, and single-ref pushes with the exact-commit gate
+- [x] 4.2 Separate the next-cycle development marker push from the branch push; never bulk-push tags

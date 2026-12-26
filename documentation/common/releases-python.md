@@ -47,28 +47,64 @@ For automated alpha checkpoint releases on the primary development branch
         hatch --env develop run towncrier build --keep --version $(hatch version)
         git commit -am "Update changelog for v$(hatch version) release."
 
-3.  **Quality Assurance Phase**: Push commits and monitor the QA workflow:
+3.  **Quality Assurance Phase**: Record the branch and commit, push, and monitor only the QA push run for that exact commit:
 
-        git push origin master
+        branch="master"
+        sha="$(git rev-parse HEAD)"
+        git push --no-follow-tags origin "$branch"
 
-    Wait ~10 seconds for GitHub to trigger the workflow, then identify
-    the correct run with `gh run list --workflow=qa --limit=5` —
-    compare run creation time against your push time (`date --utc`)
-    and monitor only a run created AFTER the push:
+    If the branch push fails, stop for human direction. Wait ~10 seconds
+    for GitHub to trigger the workflow, then positively select the QA
+    push run for that branch and commit (time is only a secondary check,
+    never identity):
+
+        gh run list --workflow=qa --branch "$branch" --event push --commit "$sha" --limit 5 --json databaseId,headSha,headBranch,event,status,conclusion,url
+
+    Stop for human direction on a missing or ambiguous match, a query
+    error, or any run whose head SHA, branch, or event does not match
+    the pushed commit. Watch the selected run:
 
         gh run watch <qa-run-id> --compact --interval 30 --exit-status
 
-    On nonzero exit, fetch failed logs (`gh run view <qa-run-id>
-    --log-failed`) and stop for human direction if the workflow failed.
+    Then verify the watched run explicitly before proceeding:
 
-4.  **Alpha Release Deployment**: Only after QA passes, tag and push:
+        gh run view <qa-run-id> --json status,conclusion,headSha,headBranch,event
 
-        git tag -m "Alpha checkpoint v$(hatch version)." v$(hatch version)
-        git push --tags
+    Require status completed and conclusion success with head SHA,
+    branch, and push event matching the pushed commit. On nonzero exit,
+    a failed verification, or a mismatched run, fetch failed logs
+    (`gh run view <qa-run-id> --log-failed`) and stop for human
+    direction.
 
-    Monitor the release workflow the same way (`gh run list
-    --workflow=release ...`, `gh run watch ... --exit-status`),
-    again verifying the run postdates the tag push.
+4.  **Alpha Release Deployment**: Only after QA passes, record the tag,
+    create it on the verified commit, verify it, and push only its full
+    ref:
+
+        tag="v$(hatch version)"
+        git tag -m "Alpha checkpoint v$(hatch version)." "$tag" "$sha"
+
+    If tag creation fails (for example, the tag already exists on an
+    older commit), stop for human direction. Do not run the push line.
+    Establish the tag target before pushing:
+
+        test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$sha"
+
+    If the tag does not resolve to the QA-verified SHA, stop for human
+    direction. Push only the intended tag ref:
+
+        git push --no-follow-tags origin "refs/tags/$tag"
+
+    If the push fails, stop for human direction before advancing.
+    Monitor the release workflow for the exact pushed tag ref:
+
+        gh run list --workflow=release --branch "$tag" --event push --commit "$sha" --limit 5 --json databaseId,headSha,headBranch,event,status,conclusion,url
+
+    Stop on a missing or ambiguous match or a query error, watch the
+    selected run with `gh run watch ... --exit-status`, and verify it
+    explicitly (`gh run view <release-run-id> --json
+    status,conclusion,headSha,headBranch,event`): require completed
+    success with head SHA and push event matching the tagged commit,
+    plus headBranch equal to the pushed tag.
 
 5.  **Post-Release Cleanup**: Clean up news fragments and bump to the
     next alpha:
@@ -77,7 +113,7 @@ For automated alpha checkpoint releases on the primary development branch
         git commit -m "Clean up news fragments."
         hatch version alpha
         git commit -am "Start of development for release $(hatch version)."
-        git push origin master
+        git push --no-follow-tags origin master
 
 <a id="pre-release-quality-check"></a>
 ### Pre-Release Quality Check
@@ -110,7 +146,7 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
 
         branch="release-<major>.<minor>"
         sha="$(git rev-parse HEAD)"
-        git push -u origin "$branch"
+        git push --no-follow-tags -u origin "$branch"
 
     Wait ~10 seconds for GitHub to trigger the workflow, then positively
     select the QA push run for that branch and commit (time is only a
@@ -144,12 +180,12 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
     verifying it already resolves to the QA-verified SHA. Establish the
     tag target before pushing:
 
-        test "$(git rev-parse "$tag^{commit}")" = "$sha"
+        test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$sha"
 
     If the tag does not resolve to the QA-verified SHA, stop for human
     direction. Push only the intended tag ref:
 
-        git push origin "refs/tags/$tag"
+        git push --no-follow-tags origin "refs/tags/$tag"
 
     If the push fails, stop for human direction before advancing.
 
@@ -160,7 +196,8 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
         next_release="$(hatch version | sed 's/a[0-9]*$//')"
         git commit -am "Start of development for release ${next_release}."
         git tag -m "Start of development for release ${next_release}." "i${next_release}"
-        git push origin master --tags
+        git push --no-follow-tags origin master
+        git push --no-follow-tags origin "refs/tags/i${next_release}"
 
 <a id="final-release"></a>
 ### Final Release
@@ -184,7 +221,7 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
 
         branch="release-<major>.<minor>"
         sha="$(git rev-parse HEAD)"
-        git push origin "$branch"
+        git push --no-follow-tags origin "$branch"
 
     Wait ~10 seconds for GitHub to trigger the workflow, then positively
     select the QA push run for that branch and commit (time is only a
@@ -218,12 +255,12 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
     verifying it already resolves to the QA-verified SHA. Establish the
     tag target before pushing:
 
-        test "$(git rev-parse "$tag^{commit}")" = "$sha"
+        test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$sha"
 
     If the tag does not resolve to the QA-verified SHA, stop for human
     direction. Push only the intended tag ref:
 
-        git push origin "refs/tags/$tag"
+        git push --no-follow-tags origin "refs/tags/$tag"
 
     If the push fails, stop for human direction before monitoring or
     advancing.
@@ -256,7 +293,7 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
 
         git rm .auxiliary/data/towncrier/*.rst
         git commit -m "Clean up news fragments."
-        git push origin release-<major>.<minor>
+        git push --no-follow-tags origin release-<major>.<minor>
 
 8.  **Master Integration**: Cherry-pick release commits back to `master`:
 
@@ -264,7 +301,7 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
         git pull origin master
         git cherry-pick <changelog-commit-hash>
         git cherry-pick <cleanup-commit-hash>
-        git push origin master
+        git push --no-follow-tags origin master
 
     Use `git log --oneline` on the release branch to identify commit hashes.
 
@@ -298,7 +335,7 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
 
         branch="release-<major>.<minor>"
         sha="$(git rev-parse HEAD)"
-        git push origin "$branch"
+        git push --no-follow-tags origin "$branch"
 
     Wait ~10 seconds for GitHub to trigger the workflow, then positively
     select the QA push run for that branch and commit (time is only a
@@ -332,12 +369,12 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
     verifying it already resolves to the QA-verified SHA. Establish the
     tag target before pushing:
 
-        test "$(git rev-parse "$tag^{commit}")" = "$sha"
+        test "$(git rev-parse "refs/tags/$tag^{commit}")" = "$sha"
 
     If the tag does not resolve to the QA-verified SHA, stop for human
     direction. Push only the intended tag ref:
 
-        git push origin "refs/tags/$tag"
+        git push --no-follow-tags origin "refs/tags/$tag"
 
     If the push fails, stop for human direction before monitoring or
     advancing.
@@ -370,7 +407,7 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
 
         git rm .auxiliary/data/towncrier/*.rst
         git commit -m "Clean up news fragments."
-        git push origin release-<major>.<minor>
+        git push --no-follow-tags origin release-<major>.<minor>
 
 10. **Master Integration**: Cherry-pick patch commits back to `master`:
 
@@ -379,7 +416,7 @@ Also, ensure that at least one news fragment exists under `.auxiliary/data/townc
         git cherry-pick <patch-commit-hash>
         git cherry-pick <changelog-commit-hash>
         git cherry-pick <cleanup-commit-hash>
-        git push origin master
+        git push --no-follow-tags origin master
 
     Use `git log --oneline` on the release branch to identify commit hashes. Resolve any conflicts as necessary during cherry-picking.
 
