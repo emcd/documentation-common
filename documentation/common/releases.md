@@ -44,6 +44,26 @@ Before creating or promoting a release candidate:
 - Confirm release notes/changelog entries are complete.
 - Confirm automation credentials and publishing workflows are healthy.
 
+Local validation alone never authorizes a tag. Before creating any
+release tag, pass the exact-commit QA gate:
+
+1. Record the release branch and exact commit to be tagged.
+2. Push the branch.
+3. Positively identify the governing QA workflow's push run for that
+   branch and head SHA. A later green run for another branch, another
+   commit, or another event never substitutes; creation time is at
+   most a secondary check, never identity. Language overlays name the
+   concrete workflow and selection spelling.
+4. Watch that run to completion and verify it explicitly: status
+   completed, conclusion success, and head SHA, branch, and push
+   event matching the pushed commit.
+
+Stop for human direction on a missing or ambiguous matching run, a
+query error, any mismatch, or any non-success conclusion. Only after
+the gate passes, tag the verified SHA and push only the intended tag
+ref. A failed tag creation or push stops the release before any
+monitoring or follow-up step.
+
 <a id="branching-and-tagging"></a>
 ## Branching and Tagging
 
@@ -51,6 +71,10 @@ Before creating or promoting a release candidate:
 - Apply consistent annotated tags for release versions.
 - Keep tag names and branch names machine-friendly and predictable.
 - Record release metadata in commit history to support traceability.
+- Verify each release tag resolves to the QA-verified commit before
+  pushing it, and push only the intended `refs/tags/<tag>` ref. If tag
+  creation fails, for example because the tag already exists on an
+  older commit, stop; never push a same-named tag pointing elsewhere.
 
 <a id="patch-releases"></a>
 ## Patch Releases
@@ -60,8 +84,10 @@ For post-release fixes:
 1. Branch from the supported release line.
 2. Apply and validate the patch.
 3. Update release notes/changelog metadata.
-4. Tag and publish the patch release.
-5. Integrate patch-only commits back to the primary development branch.
+4. Push the patch branch and pass the pre-release QA gate on the exact
+   patch commit.
+5. Tag and publish the patch release.
+6. Integrate patch-only commits back to the primary development branch.
 
 <a id="changelog-discipline"></a>
 ## Changelog Discipline
