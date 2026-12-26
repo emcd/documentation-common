@@ -77,12 +77,12 @@ template owners 2026-12-25. Template/infrastructure roots follow the
 same substitution rule: a root switches its base template only after
 extraction retires the product-shaped pyproject and docs scaffold, so
 at any moment exactly one base template writes `pyproject.toml`,
-`documentation/conf.py`, `.github/workflows/documenter.yaml`, the
-pre-commit configuration, and the vendored checker. For Rust roots
-that retirement is `enable_documentation=false`, which stops the
-product template rendering its starter docs tree and docs jobs; after
-the switch this template is sole writer of the docs publishing
-surface. Dual-base co-residence is not a supported mode.
+`documentation/conf.py`, the pre-commit configuration, and the
+vendored checker. For Rust roots that retirement is
+`enable_documentation=false`, which stops the product template
+rendering its starter docs tree and docs jobs; after the switch this
+template is sole writer of that retired scaffold surface. Dual-base
+co-residence is not a supported mode.
 
 This repository remains not a Copier consumer of its own template, and
 self-migration stays a later, separately decided step.
@@ -93,6 +93,9 @@ self-migration stays a later, separately decided step.
 - Alternative to the language base templates, never a complement or
   overlay layered onto them; only the secondary agents template
   coexists with the selected base.
+- No reciprocal dependency on `python-project-common` reusable
+  workflows. Publication, if ever needed, is owned here (see the
+  deferred publication surface below).
 - Populated output paths stay byte-identical across extraction moves.
 - Canonical common guides are linked (floating `v1`), never copied
   into consumers; the shared-docs URL contract is verified against
@@ -130,11 +133,27 @@ publishing identities (environment names only, never secret values).
 | `documentation/conf.py` | Static version (no package import), MyST plus heading anchors, per this repo's deliberate divergences. |
 | `documentation/index.md` | Toctree including the consumer's own guides; common guides linked remotely, not vendored. |
 | `documentation/_static/` | Theme overrides only if the scaffold needs them. |
-| `.github/workflows/documenter.yaml` | Local caller stub (triggered by version tags and manual dispatch with a `production` boolean) whose `docsgen` job uses the reusable publisher workflow `emcd/python-project-common/.github/workflows/xrepo--documenter.yaml@gha-1`. The reusable workflow is owned by the Python lane in `python-project-common`; this template renders only the caller, never the reusable implementation. The `@gha-1` float moves only through that lane's operator-gated process, so callers receive reusable updates without caller edits; docs-only callers may omit `doxite-version` (default exact pin). Inputs: `include-reports: false`, `python-version: '3.12'`, production pattern `inputs.production || github.ref_type == 'tag'` verbatim. Known boundary gaps (Python lane work at authoring; recorded prerequisite): the reusable currently prepares Hatch and unconditionally runs `hatch --env develop run docsgen` before its version lookup, so a fresh UV-only render cannot complete generate even with an explicit version. Docs-only support requires the reusable to gain both (a) an optional explicit `project-version` input (empty preserves hatch derivation byte-for-byte for product callers; the name avoids collision with the existing `doxite-version` publisher pin; package-free callers pass their track version explicitly) and (b) an optional `docs-command` input: when set, the generate job runs pinned `astral-sh/setup-uv` and executes the caller-supplied locked entrypoint verbatim, producing `.auxiliary/artifacts/sphinx-html`, the output discovery path `doxite update` consumes today; when empty, `hatch docsgen` runs exactly as today. This keeps UV and Sphinx specifics template-owned instead of duplicating the maintenance-guide command inside the reusable. The Python lane owns the reusable extension through its Tier-1 at authoring time; this template owns the rendered lock, dependency group, documented locked commands, and caller inputs. No caller-side workaround. Note for rendered guides: doxite production mode requires HEAD to be the exact peeled `v<version>` tag; branch backfills in production mode fail by design. |
 | `.auxiliary/configuration/doxite/general.toml` | Canonical fresh configuration for the publisher. Legacy `.auxiliary/configuration/website.toml` remains a read-only input shim for existing roots only; fresh roots never render both (dual-config is an error downstream). |
 | `.auxiliary/configuration/copier-answers.yaml` | The sole base answers file (see below). |
 | `.auxiliary/configuration/pre-commit.yaml` | Fleet-path shared hooks wiring (installed with `pre-commit install -c`), including the fixup guard checker vendored at `.auxiliary/scripts/check-fixup-push.py` by pinned sha256. No root-level `.pre-commit-config.yaml` in any consumer class. |
 | `documentation/maintenance.md` | Rendered maintainer notes: layout, build commands, workflow gates, sync checklist. |
+
+### Deferred publication surface
+
+The initial template renders no documenter caller and publishes no
+website. Instances ship no packages or API documentation, so they
+have none of the GitHub Pages publishing need that Python and Rust
+product instances have. This template deliberately does not depend
+on the `python-project-common` reusable documenter workflow: that
+would create a reciprocal dependency between the two template
+projects. If a publishing need is demonstrated later, this repository
+will own a reusable `.github/workflows/xrepo--documenter.yaml`
+workflow for all instances to call, plus rendered caller stubs in
+instances; that addition is a separate change with its own review.
+Until then, adopting this template in a root with an existing
+published docs site is gated on that root not needing publication, or
+on the owned reusable existing. This repository's own site continues
+on its current caller independently; self-migration remains later.
 
 ### Merged file sets (template contributes, consumer content preserved)
 
@@ -157,8 +176,9 @@ publishing identities (environment names only, never secret values).
 - Consumer documentation content: `documentation/common/**` (canonical
   guides live remotely), `documentation/architecture/**` (consumer
   specs and designs), and any consumer-authored guides.
-- Consumer workflows beyond the documenter caller, and consumer
-  scripts under `.auxiliary/scripts/` other than the vendored checker.
+- Consumer workflows (all of them while publication is deferred), and
+  consumer scripts under `.auxiliary/scripts/` other than the vendored
+  checker.
 
 ### Answer-file provenance
 
@@ -190,13 +210,13 @@ publishing identities (environment names only, never secret values).
 
 ### Workflow and agents-file ownership
 
-- `.github/workflows/documenter.yaml` is owned above. A package-free
-  root acquires no tester or releaser workflows, because no product
-  template is selected for it; its validation surface is the
-  documenter caller plus the shared pre-commit hooks. Template
-  repositories keep their reusable workflows as template-source
-  infrastructure, independent of which base template dogfoods the
-  root itself.
+- No documenter caller is rendered initially (see the deferred
+  publication surface). A package-free root acquires no tester or
+  releaser workflows, because no product template is selected for it;
+  its validation surface is the locked docs build plus the shared
+  pre-commit hooks. Template repositories keep their reusable
+  workflows as template-source infrastructure, independent of which
+  base template dogfoods the root itself.
 - Agent entrypoints, skills, coder configuration, discovery
   symlinks, the managed `.git/info/exclude` block, and the `openspec`
   symlink stay owned by agents-common populate (`agentsmgr populate`),
@@ -245,43 +265,31 @@ no package-free update renders or deletes agent or coder config.
 Update fixtures cover local-only edits (preserved), upstream-only
 template changes (applied), and conflicting edits (surfaced, no
 silent loss). Fresh renders must build docs with no
-project package installed or imported, with no publish surface other
-than the documenter caller, and shared-docs URL compliance is
-checked against the real inventory (`objects.inv` resolution,
-canonical floating-major links, no copied standards). Task 4.4
-verification gates on both reusable-workflow supports landing (the
-optional explicit `project-version` input and the optional
-`docs-command` input running the caller-supplied locked entrypoint
-to `.auxiliary/artifacts/sphinx-html`) and an integrated hosted
-generate completing under the float (a `production=false` scratch
-call on a fresh package-free render); a local UV build alone does
-not satisfy 4.4.
+project package installed or imported, with no publish surface at
+all, and shared-docs URL compliance is checked against the real
+inventory (`objects.inv` resolution, canonical floating-major links,
+no copied standards). Task 4.4 verification for the initial template
+is the locked build of a fresh render; if the deferred publication
+surface is later added, its own change gates integrated hosted
+generate completion at that time.
 
 ### Open questions for reviewers
 
 Resolved 2026-12-25 by the owning lanes, as corrected by operator
-feedback the same day: alternative-base scope (selected in place of
-the language base templates, never a complement or overlay),
+feedback the following day: alternative-base scope (selected in place
+of the language base templates, never a complement or overlay),
 README exclusion for roots, tester wiring staying product-owned
 (Rust), sole unsuffixed base answers file with populate coexistence
 conditions for the secondary agents overlay (Agents), checker
-two-part pin format (Git Hooks), and documenter caller inputs except
-the reusable build/version supports below (Python).
+two-part pin format (Git Hooks), and no reciprocal dependency on the
+Python lane reusable publisher workflow (publication deferred; an
+owned reusable may be added later if a publishing need appears).
 
 Remaining:
 
-1. Python Template Owner: sequence the reusable-workflow docs-only
-   support through that lane's Tier-1 at authoring start: (a) optional
-   explicit `project-version` input (empty preserves hatch derivation
-   byte-for-byte), passed explicitly by package-free callers, and (b)
-   optional `docs-command` input (when set, pinned
-   `astral-sh/setup-uv` plus verbatim execution of the caller-supplied
-   locked entrypoint writing `.auxiliary/artifacts/sphinx-html`; when
-   empty, `hatch docsgen` exactly as today). Until both land, docs-only
-   roots cannot complete a generate step under the current float, and
-   task 4.4 verification remains gated on them plus an integrated
-   hosted generate (`production=false` scratch call on a fresh
-   package-free render). No caller-side workaround is sanctioned; the
-   float move for the reusable change follows the usual operator gate.
+1. Operator: confirm the deferred-publication boundary — no
+   documenter caller or Pages surface in the initial template, with
+   this repository owning a reusable documenter workflow later only
+   if an instance demonstrates a publishing need.
 2. All owners: re-review this amended draft. Agents Owner and Python
    Template Owner each offered re-review of the amended text.
