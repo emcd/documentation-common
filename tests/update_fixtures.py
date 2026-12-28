@@ -124,12 +124,76 @@ def scenario_conflict(work):
     print('PASS conflict (markers surfaced, no silent loss)')
 
 
+def scenario_populated_preservation(work):
+    src, proj = make_project(work, 'populated')
+    sentinels = {
+        '.auxiliary/agents/project.md': 'consumer agents sentinel\n',
+        '.auxiliary/configuration/coders/opencode/settings.jsonc':
+            '{"consumer": true}\n',
+        '.auxiliary/configuration/copier-answers--agents.yaml':
+            '# consumer overlay answers sentinel\n',
+        '.github/workflows/local--tester.yaml':
+            '# consumer custom gate sentinel\n',
+        'documentation/common/my-guide.md':
+            '# My guide\n\nConsumer guide sentinel.\n',
+        '.auxiliary/configuration/website.toml':
+            '# consumer publisher config sentinel\n',
+    }
+    for rel, text in sentinels.items():
+        path = proj / rel
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text)
+    index = proj / 'documentation/index.md'
+    index_text = index.read_text()
+    assert '\nmaintenance\n' in index_text
+    index.write_text(index_text.replace(
+        '\nmaintenance\n', '\nmaintenance\ncommon/my-guide\n', 1))
+    (proj / '.gitignore').write_text(
+        (proj / '.gitignore').read_text() + 'consumer-ignore-line\n')
+    auxignore = proj / '.auxiliary/.gitignore'
+    auxignore.write_text(auxignore.read_text() + 'consumer-aux-ignore-line\n')
+    editorconfig = proj / '.editorconfig'
+    editorconfig.write_text(
+        editorconfig.read_text() + '# consumer editorconfig sentinel\n')
+    license_file = proj / 'LICENSE.txt'
+    license_file.write_text(
+        license_file.read_text() + '\nConsumer license sentinel.\n')
+    before = {
+        rel: (proj / rel).read_bytes()
+        for rel in (*sentinels, '.editorconfig', 'LICENSE.txt')}
+    commit_all(proj, 'populated consumer sentinels')
+    mutate_upstream(
+        src, 'template/documentation/index.md.jinja',
+        'Structured documentation for',
+        'Upstream marker sentence about structured documentation for')
+    mutate_upstream(
+        src, 'template/.editorconfig',
+        'charset = utf-8', 'charset = utf-8\n# upstream editorconfig change')
+    mutate_upstream(
+        src, 'template/LICENSE.txt',
+        'Apache License', 'Apache License (upstream wording change)')
+    proc = update(proj)
+    assert proc.returncode == 0, (proc.stdout, proc.stderr)
+    for rel, content in before.items():
+        assert (proj / rel).read_bytes() == content, rel
+    root_ignore = (proj / '.gitignore').read_text()
+    assert 'consumer-ignore-line' in root_ignore and '.venv/' in root_ignore
+    merged_aux = auxignore.read_text()
+    assert 'consumer-aux-ignore-line' in merged_aux
+    assert '/temporary/' in merged_aux and '/scribbles/' in merged_aux
+    updated_index = index.read_text()
+    assert 'Upstream marker sentence' in updated_index
+    assert 'common/my-guide' in updated_index
+    print('PASS populated preservation')
+
+
 def main():
     with tempfile.TemporaryDirectory() as td:
         work = pathlib.Path(td)
         scenario_upstream_only(work)
         scenario_local_only(work)
         scenario_conflict(work)
+        scenario_populated_preservation(work)
     print('ALL UPDATE FIXTURES PASS')
     return 0
 

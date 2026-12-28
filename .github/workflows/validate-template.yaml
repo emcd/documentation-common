@@ -5,6 +5,7 @@ on:
     branches: ['*']
     paths:
       - '.auxiliary/configuration/copiertv/**'
+      - '.github/workflows/validate-template.yaml'
       - 'copier.yaml'
       - 'data/copier/**'
       - 'template/**'
@@ -14,6 +15,7 @@ on:
       - master
     paths:
       - '.auxiliary/configuration/copiertv/**'
+      - '.github/workflows/validate-template.yaml'
       - 'copier.yaml'
       - 'data/copier/**'
       - 'template/**'
@@ -35,11 +37,14 @@ jobs:
       - name: Check Out
         uses: actions/checkout@v7
 
+      # Sibling checkout OUTSIDE this source tree: a nested checkout
+      # makes Copier's HEAD root copies fail on the nested .git.
       - name: Check Out Agents Common (fixture source)
+        if: matrix.variant == 'agents'
         uses: actions/checkout@v7
         with:
           repository: emcd/agents-common
-          path: .fixtures/agents-common
+          path: ../agents-common-fixture
 
       - name: Prepare Python
         uses: actions/setup-python@v5
@@ -51,7 +56,7 @@ jobs:
 
       - name: Validate Variant
         env:
-          AGENTS_COMMON_SRC: ${{ github.workspace }}/.fixtures/agents-common
+          AGENTS_COMMON_SRC: ${{ github.workspace }}/../agents-common-fixture
           AGENTSMGR_BIN: agentsmgr
         run: copiertv --configfile .auxiliary/configuration/copiertv/general.toml validate ${{ matrix.variant }}
 

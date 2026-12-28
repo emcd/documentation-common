@@ -1,8 +1,10 @@
 # Source of truth for package-free template render validation.
 #
 # Local: `copiertv --configfile .auxiliary/configuration/copiertv/general.toml
-# validate <variant>` from the repository root. The agents variant
-# additionally needs AGENTS_COMMON_SRC (an agents-common checkout) and an
+# validate <variant>` from the repository root, on a clean tree (the
+# root-render checks freeze the committed HEAD tree and refuse dirty
+# template paths). The agents variant additionally needs
+# AGENTS_COMMON_SRC (an agents-common checkout outside this tree) and an
 # agentsmgr binary (AGENTSMGR_BIN or on PATH). List variants:
 # `copiertv survey`.
 #
@@ -12,15 +14,16 @@
 # author), agents (fresh render plus agents populate). Presets carry the
 # full questionnaire: copiertv renders the `template` subdirectory
 # directly (the fleet pattern), so root copier.yaml defaults are not in
-# play during these renders and every question must be answered here.
+# play during those renders and every question must be answered here.
 # Checks read answers from the variant file directly, never infer them
 # from markers.
 #
 # Consequence of subdir rendering: copiertv renders land their answers
-# at the default `.copier-answers.yml`. The byte-identical and sentinel
-# checks below additionally render from the repository root (the real
-# consumer path) and assert the sole base answers file at
-# `.auxiliary/configuration/copier-answers.yaml` there.
+# at the default `.copier-answers.yml`. The byte-identical, sentinel,
+# and agents checks therefore render from a frozen snapshot of the
+# committed repository root (the real consumer path) and assert the
+# sole base answers file at `.auxiliary/configuration/copier-answers.yaml`
+# plus its recorded source provenance there.
 
 [answers]
 directory = "data/copier"
@@ -30,13 +33,13 @@ template-directory = "template"
 preserve = false
 unsafe = false
 
-# Per-render inventory, metadata round-trip, and ownership checks.
+# Per-render inventory, metadata round-trip, ownership, and URL checks.
 [[commands]]
 args = [
   "python3",
   "-c",
   '''
-import ast, pathlib, re, sys, tomllib, yaml
+import ast, pathlib, re, sys, tomllib, urllib.request, yaml
 d = pathlib.Path(sys.argv[1])
 variant = sys.argv[2]
 repo = pathlib.Path.cwd().parent
@@ -76,6 +79,11 @@ tree = ast.parse((d / 'documentation/conf.py').read_text(encoding='utf-8'))
 vals = {t.targets[0].id: t.value.value for t in tree.body if isinstance(t, ast.Assign) and isinstance(t.targets[0], ast.Name) and isinstance(t.value, ast.Constant)}
 assert vals['author'] == answers.get('author_name', 'Eric McDonald'), vals.get('author')
 assert vals['project'] == name, vals.get('project')
+mapping_node = next(n.value for n in tree.body if isinstance(n, ast.Assign) and isinstance(n.targets[0], ast.Name) and n.targets[0].id == 'intersphinx_mapping')
+mapping = {k.value: v.elts[0].value for k, v in zip(mapping_node.keys, mapping_node.values)}
+major = answers.get('documentation_major', 1)
+want_inventory = 'https://emcd.github.io/documentation-common/v%s/sphinx-html' % major
+assert mapping.get('documentation-common') == want_inventory, mapping
 hooks = yaml.safe_load((d / '.auxiliary/configuration/pre-commit.yaml').read_text())
 by_repo = {r.get('repo'): r for r in hooks['repos']}
 guard = by_repo['https://github.com/emcd/git-hooks-common']
@@ -86,15 +94,20 @@ assert local_ids == ['document-docs'], local_ids
 auxignore = (d / '.auxiliary/.gitignore').read_text()
 for entry in ('/artifacts/', '/caches/', '/scribbles/', '/temporary/'):
     assert entry in auxignore, auxignore
-major = answers.get('documentation_major', 1)
 index = (d / 'documentation/index.md').read_text()
-prefix = 'https://emcd.github.io/documentation-common/v%s/sphinx-html/common/' % major
+prefix = want_inventory + '/common/'
 links = re.findall(r'\((https://[^)]+)\)', index)
 common_links = [u for u in links if 'documentation-common' in u]
 assert len(common_links) >= 5 and all(u.startswith(prefix) for u in common_links), common_links
-conf_text = (d / 'documentation/conf.py').read_text()
-assert ('v%s/sphinx-html' % major) in conf_text, 'intersphinx major'
-readme_lines = (d / 'README.md').read_text().splitlines()
+want_pages = {'tests.html', 'releases.html', 'contribution.html', 'environment.html', 'style.html'}
+assert {u.rsplit('/', 1)[-1] for u in common_links} >= want_pages, common_links
+readme_text = (d / 'README.md').read_text(encoding='utf-8')
+readme_links = [u for u in re.findall(r'\((https://[^)]+)\)', readme_text) if 'documentation-common' in u]
+assert len(readme_links) >= 2 and all(u.startswith(prefix) for u in readme_links), readme_links
+for url in sorted(set(common_links) | set(readme_links)):
+    with urllib.request.urlopen(url, timeout=30) as resp:
+        assert resp.status == 200, (url, resp.status)
+readme_lines = readme_text.splitlines()
 description = answers.get('description', '')
 if description:
     idx = next(i for i, l in enumerate(readme_lines) if description in l)
@@ -103,7 +116,7 @@ if description:
     glyph = answers.get('mascot_glyph', '')
     if glyph:
         assert readme_lines[idx].startswith(glyph + ' '), readme_lines[idx]
-print('inventory/metadata/ownership OK: variant=%s' % variant)
+print('inventory/metadata/ownership/URL OK: variant=%s' % variant)
 ''',
   "{project_directory}",
   "{variant}",
@@ -126,29 +139,44 @@ cwd = "{project_directory}"
 args = ["uv", "run", "--locked", "--group", "docs", "sphinx-build", "-E", "-b", "linkcheck", "-d", ".auxiliary/caches/sphinx", "documentation", ".auxiliary/artifacts/sphinx-linkcheck"]
 cwd = "{project_directory}"
 
-# Byte-identical populated outputs: two renders from the repository root
-# (the real consumer path, exact HEAD ref, variant answers) must agree
-# byte for byte, and must carry the sole base answers file.
+# Byte-identical populated outputs on the real consumer path: render
+# twice from a frozen snapshot of committed HEAD (dirty template paths
+# refuse), verify answers provenance, and compare byte for byte scoped
+# to the answers _commit/_src_path lines.
 [[commands]]
 args = [
   "python3",
   "-c",
   '''
-import pathlib, subprocess, sys, tempfile
+import pathlib, subprocess, sys, tarfile, tempfile, yaml
 variant = sys.argv[1]
 repo = pathlib.Path.cwd().parent
-answers = repo / 'data/copier' / ('answers-%s.yaml' % variant)
-def render(dest):
-    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--vcs-ref', 'HEAD', str(repo), str(dest), '--data-file', str(answers)], check=True, capture_output=True, text=True)
+dirty = subprocess.run(['git', '-C', str(repo), 'status', '--porcelain', '--', 'template', 'copier.yaml', 'data/copier'], capture_output=True, text=True, check=True).stdout
+assert not dirty.strip(), 'template paths are dirty; commit or stash before validating: ' + dirty.replace(chr(10), '; ')
+def snapshot(td):
+    snap = td / 'src'
+    snap.mkdir()
+    archive = td / 'src.tar'
+    with open(archive, 'wb') as fh:
+        subprocess.run(['git', '-C', str(repo), 'archive', 'HEAD'], stdout=fh, check=True)
+    with tarfile.open(archive) as tf:
+        tf.extractall(snap)
+    return snap
+def render(snap, dest):
+    answers = snap / 'data/copier' / ('answers-%s.yaml' % variant)
+    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', str(snap), str(dest), '--data-file', str(answers)], check=True, capture_output=True, text=True)
     return {str(p.relative_to(dest)): p.read_bytes() for p in dest.rglob('*') if p.is_file() and '.venv' not in p.parts}
 with tempfile.TemporaryDirectory() as td:
     td = pathlib.Path(td)
-    one = render(td / 'one')
-    two = render(td / 'two')
-    for rel in ('.auxiliary/configuration/copier-answers.yaml', 'pyproject.toml', 'documentation/conf.py'):
-        assert rel in one, rel
-    assert '.copier-answers.yml' not in one, 'consumer-path render must not carry default answers file'
+    snap = snapshot(td)
+    one = render(snap, td / 'one')
+    two = render(snap, td / 'two')
     answers_rel = '.auxiliary/configuration/copier-answers.yaml'
+    for items in (one, two):
+        assert answers_rel in items, 'sole base answers file missing on consumer path'
+        assert '.copier-answers.yml' not in items, 'consumer-path render must not carry default answers file'
+    recorded = yaml.safe_load(one[answers_rel].decode())
+    assert recorded.get('_src_path') == str(snap), recorded.get('_src_path')
     def normalized(items):
         items = dict(items)
         raw = items.pop(answers_rel).decode()
@@ -164,18 +192,19 @@ print('byte-identical double render OK: variant=%s' % variant)
 ]
 cwd = "{template_directory}"
 
-# First-copy preservation: skip-if-exists consumer files survive an
-# overwrite copy; ignore files take template lines (documented union
-# step lives in the runbook).
+# First-copy preservation on the consumer path: skip-if-exists consumer
+# files survive an overwrite copy from the frozen snapshot; ignore
+# files take template lines (documented union step lives in the runbook).
 [[commands]]
 args = [
   "python3",
   "-c",
   '''
-import pathlib, subprocess, sys, tempfile
+import pathlib, subprocess, sys, tarfile, tempfile, yaml
 variant = sys.argv[1]
 repo = pathlib.Path.cwd().parent
-answers = repo / 'data/copier' / ('answers-%s.yaml' % variant)
+dirty = subprocess.run(['git', '-C', str(repo), 'status', '--porcelain', '--', 'template', 'copier.yaml', 'data/copier'], capture_output=True, text=True, check=True).stdout
+assert not dirty.strip(), 'template paths are dirty; commit or stash before validating: ' + dirty.replace(chr(10), '; ')
 sentinels = {
   'LICENSE.txt': 'CONSUMER-LICENSE' + chr(10),
   '.editorconfig': 'CONSUMER-EDITORCONFIG' + chr(10),
@@ -184,15 +213,25 @@ sentinels = {
   'CHANGELOG.md': '# Consumer changelog' + chr(10),
 }
 with tempfile.TemporaryDirectory() as td:
-    dest = pathlib.Path(td) / 'dest'
+    td = pathlib.Path(td)
+    snap = td / 'src'
+    snap.mkdir()
+    archive = td / 'src.tar'
+    with open(archive, 'wb') as fh:
+        subprocess.run(['git', '-C', str(repo), 'archive', 'HEAD'], stdout=fh, check=True)
+    with tarfile.open(archive) as tf:
+        tf.extractall(snap)
+    dest = td / 'dest'
     dest.mkdir()
     for rel, text in sentinels.items():
         (dest / rel).write_text(text)
     (dest / '.gitignore').write_text('consumer-ignore-line' + chr(10))
-    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', '--vcs-ref', 'HEAD', str(repo), str(dest), '--data-file', str(answers)], check=True, capture_output=True, text=True)
+    answers = snap / 'data/copier' / ('answers-%s.yaml' % variant)
+    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', str(snap), str(dest), '--data-file', str(answers)], check=True, capture_output=True, text=True)
     for rel, text in sentinels.items():
         assert (dest / rel).read_text() == text, rel
-    assert (dest / '.auxiliary/configuration/copier-answers.yaml').is_file()
+    recorded = yaml.safe_load((dest / '.auxiliary/configuration/copier-answers.yaml').read_text())
+    assert recorded.get('_src_path') == str(snap), recorded.get('_src_path')
     assert (dest / '.gitignore').read_text().startswith('.env'), 'ignore overwrite semantics changed'
 print('first-copy preservation OK: variant=%s' % variant)
 ''',
@@ -200,47 +239,92 @@ print('first-copy preservation OK: variant=%s' % variant)
 ]
 cwd = "{template_directory}"
 
-# Fresh-render-with-agents class: agents copy plus populate must leave
-# the openspec placeholder resolvable and delete no package-free files.
+# Fresh-render-with-agents class on the real consumer path: two frozen
+# root renders, each followed by an agents copy at a recorded exact ref
+# and a populate from the distribution archived at that same ref, must
+# produce scoped-identical populated trees (symlink destinations
+# included) with correct answers paths and the openspec placeholder
+# resolvable, and delete no package-free files.
 [[commands]]
 args = [
   "python3",
   "-c",
   '''
-import os, pathlib, shutil, subprocess, sys, tarfile, tempfile
+import os, pathlib, shutil, subprocess, sys, tarfile, tempfile, yaml
 variant = sys.argv[1]
 if variant != 'agents':
     print('agents fixture skipped for variant %s' % variant)
     raise SystemExit(0)
-d = pathlib.Path(sys.argv[2])
+repo = pathlib.Path.cwd().parent
+dirty = subprocess.run(['git', '-C', str(repo), 'status', '--porcelain', '--', 'template', 'copier.yaml', 'data/copier'], capture_output=True, text=True, check=True).stdout
+assert not dirty.strip(), 'template paths are dirty; commit or stash before validating: ' + dirty.replace(chr(10), '; ')
 src = os.environ.get('AGENTS_COMMON_SRC', '')
 assert src, 'AGENTS_COMMON_SRC is required for the agents variant'
 agentsmgr = os.environ.get('AGENTSMGR_BIN') or shutil.which('agentsmgr')
 assert agentsmgr, 'agentsmgr binary not found (set AGENTSMGR_BIN)'
-def snapshot():
-    skip = ('.venv', '.auxiliary/caches', '.auxiliary/artifacts')
-    return {str(p.relative_to(d)) for p in d.rglob('*') if p.is_file() and not p.is_symlink() and not str(p.relative_to(d)).startswith(skip)}
-before = snapshot()
-subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', '--vcs-ref', 'HEAD', src, str(d), '-d', 'project_name=agents-fixture'], check=True, capture_output=True, text=True)
-with tempfile.TemporaryDirectory() as td:
-    archive = pathlib.Path(td) / 'distribution.tar'
+agents_sha = subprocess.run(['git', '-C', src, 'rev-parse', 'HEAD'], capture_output=True, text=True, check=True).stdout.strip()
+SKIP = ('.venv', '.auxiliary/caches', '.auxiliary/artifacts')
+def snapshot_files(root):
+    return {str(p.relative_to(root)) for p in root.rglob('*') if p.is_file() and not p.is_symlink() and not str(p.relative_to(root)).startswith(SKIP)}
+def tree(root):
+    files = {str(p.relative_to(root)): p.read_bytes() for p in root.rglob('*') if p.is_file() and not p.is_symlink() and not str(p.relative_to(root)).startswith(SKIP)}
+    links = {str(p.relative_to(root)): os.readlink(p) for p in root.rglob('*') if p.is_symlink()}
+    return files, links
+def normalize(items, rel):
+    items = dict(items)
+    raw = items.pop(rel).decode()
+    kept = [l for l in raw.splitlines() if not l.startswith(('_commit:', '_src_path:'))]
+    return items, kept
+def populated(workdir, label, snap):
+    proj = workdir / label
+    answers = snap / 'data/copier/answers-agents.yaml'
+    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', str(snap), str(proj), '--data-file', str(answers)], check=True, capture_output=True, text=True)
+    base_answers = yaml.safe_load((proj / '.auxiliary/configuration/copier-answers.yaml').read_text())
+    assert base_answers.get('_src_path') == str(snap), base_answers.get('_src_path')
+    assert base_answers.get('project_name') == 'agents-fixture', base_answers
+    assert not (proj / '.copier-answers.yml').exists()
+    before = snapshot_files(proj)
+    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', '--vcs-ref', agents_sha, src, str(proj), '-d', 'project_name=agents-fixture'], check=True, capture_output=True, text=True)
+    overlay_answers = yaml.safe_load((proj / '.auxiliary/configuration/copier-answers--agents.yaml').read_text())
+    assert overlay_answers.get('_src_path') == src, overlay_answers.get('_src_path')
+    distdir = workdir / (label + '-dist')
+    distdir.mkdir()
+    archive = workdir / (label + '-distribution.tar')
     with open(archive, 'wb') as fh:
-        subprocess.run(['git', '-C', src, 'archive', 'HEAD', 'distribution'], stdout=fh, check=True)
+        subprocess.run(['git', '-C', src, 'archive', agents_sha, 'distribution'], stdout=fh, check=True)
     with tarfile.open(archive) as tf:
-        tf.extractall(td)
-    subprocess.run([agentsmgr, 'populate', 'project', str(pathlib.Path(td) / 'distribution'), str(d)], check=True, capture_output=True, text=True)
-link = d / 'openspec'
-assert link.is_symlink(), 'openspec symlink missing after populate'
-assert link.resolve().is_dir(), 'openspec symlink target missing'
-assert (d / 'documentation/architecture/openspec/.gitkeep').is_file()
-after = snapshot()
-assert before <= after, before - after
-for rel in ('pyproject.toml', 'documentation/conf.py', '.auxiliary/configuration/copier-answers--agents.yaml'):
-    assert (d / rel).is_file(), rel
-assert (d / '.copier-answers.yml').is_file() or (d / '.auxiliary/configuration/copier-answers.yaml').is_file(), 'base answers file missing'
-print('agents populate fixture OK')
+        tf.extractall(distdir)
+    subprocess.run([agentsmgr, 'populate', 'project', str(distdir / 'distribution'), str(proj)], check=True, capture_output=True, text=True)
+    link = proj / 'openspec'
+    assert link.is_symlink() and os.readlink(link) == 'documentation/architecture/openspec', 'openspec symlink wrong'
+    assert link.resolve().is_dir(), 'openspec symlink target missing'
+    assert (proj / 'documentation/architecture/openspec/.gitkeep').is_file()
+    assert (proj / '.auxiliary/agents/agents.md').is_file(), 'agents files not materialized'
+    after = snapshot_files(proj)
+    assert before <= after, before - after
+    files, links = tree(proj)
+    for rel in ('pyproject.toml', 'documentation/conf.py', '.auxiliary/configuration/copier-answers.yaml', '.auxiliary/configuration/copier-answers--agents.yaml'):
+        assert rel in files, rel
+    return files, links
+with tempfile.TemporaryDirectory() as td:
+    td = pathlib.Path(td)
+    snap = td / 'src'
+    snap.mkdir()
+    archive = td / 'src.tar'
+    with open(archive, 'wb') as fh:
+        subprocess.run(['git', '-C', str(repo), 'archive', 'HEAD'], stdout=fh, check=True)
+    with tarfile.open(archive) as tf:
+        tf.extractall(snap)
+    one_files, one_links = populated(td, 'one', snap)
+    two_files, two_links = populated(td, 'two', snap)
+    assert one_links == two_links, (one_links, two_links)
+    for rel in ('.auxiliary/configuration/copier-answers.yaml', '.auxiliary/configuration/copier-answers--agents.yaml'):
+        one_files, one_kept = normalize(one_files, rel)
+        two_files, two_kept = normalize(two_files, rel)
+        assert one_kept == two_kept, (rel, one_kept, two_kept)
+    assert one_files == two_files, (sorted(set(one_files) ^ set(two_files)), [k for k in one_files if one_files.get(k) != two_files.get(k)][:5])
+print('agents populate fixture OK (agents ref %s)' % agents_sha[:12])
 ''',
   "{variant}",
-  "{project_directory}",
 ]
 cwd = "{template_directory}"
