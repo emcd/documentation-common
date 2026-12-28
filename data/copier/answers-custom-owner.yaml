@@ -1,0 +1,7 @@
+project_name: custom-owner-fixture
+description: Custom owner fixture.
+mascot_glyph: ""
+documentation_major: 1
+gh_owner: example-owner
+author_name: "Jo O'Neil"
+year_of_origin: 2026

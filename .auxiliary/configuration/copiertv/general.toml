@@ -1,0 +1,246 @@
+# Source of truth for package-free template render validation.
+#
+# Local: `copiertv --configfile .auxiliary/configuration/copiertv/general.toml
+# validate <variant>` from the repository root. The agents variant
+# additionally needs AGENTS_COMMON_SRC (an agents-common checkout) and an
+# agentsmgr binary (AGENTSMGR_BIN or on PATH). List variants:
+# `copiertv survey`.
+#
+# Variant answer files live at `data/copier/answers-*.yaml`, one per
+# consumer class: default (fresh standalone), infrastructure
+# (template/infrastructure root), custom-owner (non-default owner and
+# author), agents (fresh render plus agents populate). Presets carry the
+# full questionnaire: copiertv renders the `template` subdirectory
+# directly (the fleet pattern), so root copier.yaml defaults are not in
+# play during these renders and every question must be answered here.
+# Checks read answers from the variant file directly, never infer them
+# from markers.
+#
+# Consequence of subdir rendering: copiertv renders land their answers
+# at the default `.copier-answers.yml`. The byte-identical and sentinel
+# checks below additionally render from the repository root (the real
+# consumer path) and assert the sole base answers file at
+# `.auxiliary/configuration/copier-answers.yaml` there.
+
+[answers]
+directory = "data/copier"
+
+[options]
+template-directory = "template"
+preserve = false
+unsafe = false
+
+# Per-render inventory, metadata round-trip, and ownership checks.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import ast, pathlib, re, sys, tomllib, yaml
+d = pathlib.Path(sys.argv[1])
+variant = sys.argv[2]
+repo = pathlib.Path.cwd().parent
+answers = yaml.safe_load((repo / 'data/copier' / ('answers-%s.yaml' % variant)).read_text())
+name = answers['project_name']
+expected_files = [
+  'pyproject.toml', 'README.md', 'CHANGELOG.md', 'LICENSE.txt',
+  '.editorconfig', '.gitattributes', '.gitignore',
+  '.auxiliary/.gitignore', '.auxiliary/configuration/pre-commit.yaml',
+  'documentation/conf.py', 'documentation/index.md',
+  'documentation/maintenance.md', 'documentation/_static/.gitignore',
+  'documentation/architecture/openspec/.gitkeep',
+]
+for rel in expected_files:
+    assert (d / rel).is_file(), rel
+for rel in ('.github', '.auxiliary/configuration/website.toml',
+            '.auxiliary/configuration/doxite', 'documentation/common',
+            'sources', '.pre-commit-config.yaml',
+            '.auxiliary/scripts/check-fixup-push.py',
+            '.auxiliary/configuration/copier-answers.yaml'):
+    assert not (d / rel).exists(), rel
+assert (d / '.copier-answers.yml').is_file(), 'copiertv-render answers file missing'
+surrogate_escape = re.compile(chr(92) * 2 + 'u[dD][89aAbBcCdDeEfF][0-9a-fA-F]{2}')
+for rel in ('pyproject.toml', 'documentation/conf.py', 'README.md',
+            'documentation/index.md', 'documentation/maintenance.md'):
+    text = (d / rel).read_text(encoding='utf-8')
+    assert '{{' not in text and '{%' not in text, ('unrendered jinja', rel)
+    assert not surrogate_escape.search(text), ('surrogate escape', rel)
+project = tomllib.load(open(d / 'pyproject.toml', 'rb'))
+assert project['tool']['uv']['package'] is False, project.get('tool')
+assert project['project']['name'] == name, project['project']
+assert project['project']['version'] == '0.1.0', project['project']
+assert project['project']['description'] == answers.get('description', ''), project['project']
+want_docs = {'furo', 'myst-parser', 'sphinx', 'sphinx-copybutton', 'sphinx-inline-tabs'}
+assert set(project['dependency-groups']['docs']) == want_docs, project['dependency-groups']
+tree = ast.parse((d / 'documentation/conf.py').read_text(encoding='utf-8'))
+vals = {t.targets[0].id: t.value.value for t in tree.body if isinstance(t, ast.Assign) and isinstance(t.targets[0], ast.Name) and isinstance(t.value, ast.Constant)}
+assert vals['author'] == answers.get('author_name', 'Eric McDonald'), vals.get('author')
+assert vals['project'] == name, vals.get('project')
+hooks = yaml.safe_load((d / '.auxiliary/configuration/pre-commit.yaml').read_text())
+by_repo = {r.get('repo'): r for r in hooks['repos']}
+guard = by_repo['https://github.com/emcd/git-hooks-common']
+assert guard['rev'] == 'v1.0.0', guard
+assert [h['id'] for h in guard['hooks']] == ['check-fixup-push'], guard
+local_ids = [h['id'] for h in by_repo['local']['hooks']]
+assert local_ids == ['document-docs'], local_ids
+auxignore = (d / '.auxiliary/.gitignore').read_text()
+for entry in ('/artifacts/', '/caches/', '/scribbles/', '/temporary/'):
+    assert entry in auxignore, auxignore
+major = answers.get('documentation_major', 1)
+index = (d / 'documentation/index.md').read_text()
+prefix = 'https://emcd.github.io/documentation-common/v%s/sphinx-html/common/' % major
+links = re.findall(r'\((https://[^)]+)\)', index)
+common_links = [u for u in links if 'documentation-common' in u]
+assert len(common_links) >= 5 and all(u.startswith(prefix) for u in common_links), common_links
+conf_text = (d / 'documentation/conf.py').read_text()
+assert ('v%s/sphinx-html' % major) in conf_text, 'intersphinx major'
+readme_lines = (d / 'README.md').read_text().splitlines()
+description = answers.get('description', '')
+if description:
+    idx = next(i for i, l in enumerate(readme_lines) if description in l)
+    assert readme_lines[idx - 1] == '', readme_lines[idx - 2:idx + 1]
+    assert readme_lines[idx - 2].startswith('[!['), readme_lines[idx - 2]
+    glyph = answers.get('mascot_glyph', '')
+    if glyph:
+        assert readme_lines[idx].startswith(glyph + ' '), readme_lines[idx]
+print('inventory/metadata/ownership OK: variant=%s' % variant)
+''',
+  "{project_directory}",
+  "{variant}",
+]
+cwd = "{template_directory}"
+
+# Locked dependency resolution (no package is built or installed).
+[[commands]]
+args = ["uv", "lock", "-q"]
+cwd = "{project_directory}"
+
+# Locked docs build with warnings as errors; intersphinx resolution
+# against the real common objects.inv is exercised by this build.
+[[commands]]
+args = ["uv", "run", "--locked", "--group", "docs", "sphinx-build", "-W", "-a", "-d", ".auxiliary/caches/sphinx", "documentation", ".auxiliary/artifacts/sphinx-html"]
+cwd = "{project_directory}"
+
+# Linkcheck: common-guide links must resolve against the live site.
+[[commands]]
+args = ["uv", "run", "--locked", "--group", "docs", "sphinx-build", "-E", "-b", "linkcheck", "-d", ".auxiliary/caches/sphinx", "documentation", ".auxiliary/artifacts/sphinx-linkcheck"]
+cwd = "{project_directory}"
+
+# Byte-identical populated outputs: two renders from the repository root
+# (the real consumer path, exact HEAD ref, variant answers) must agree
+# byte for byte, and must carry the sole base answers file.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import pathlib, subprocess, sys, tempfile
+variant = sys.argv[1]
+repo = pathlib.Path.cwd().parent
+answers = repo / 'data/copier' / ('answers-%s.yaml' % variant)
+def render(dest):
+    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--vcs-ref', 'HEAD', str(repo), str(dest), '--data-file', str(answers)], check=True, capture_output=True, text=True)
+    return {str(p.relative_to(dest)): p.read_bytes() for p in dest.rglob('*') if p.is_file() and '.venv' not in p.parts}
+with tempfile.TemporaryDirectory() as td:
+    td = pathlib.Path(td)
+    one = render(td / 'one')
+    two = render(td / 'two')
+    for rel in ('.auxiliary/configuration/copier-answers.yaml', 'pyproject.toml', 'documentation/conf.py'):
+        assert rel in one, rel
+    assert '.copier-answers.yml' not in one, 'consumer-path render must not carry default answers file'
+    answers_rel = '.auxiliary/configuration/copier-answers.yaml'
+    def normalized(items):
+        items = dict(items)
+        raw = items.pop(answers_rel).decode()
+        kept = [l for l in raw.splitlines() if not l.startswith(('_commit:', '_src_path:'))]
+        return items, kept
+    one_items, one_answers = normalized(one)
+    two_items, two_answers = normalized(two)
+    assert one_answers == two_answers, (one_answers, two_answers)
+    assert one_items == two_items, (sorted(set(one_items) ^ set(two_items)), [k for k in one_items if one_items.get(k) != two_items.get(k)][:5])
+print('byte-identical double render OK: variant=%s' % variant)
+''',
+  "{variant}",
+]
+cwd = "{template_directory}"
+
+# First-copy preservation: skip-if-exists consumer files survive an
+# overwrite copy; ignore files take template lines (documented union
+# step lives in the runbook).
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import pathlib, subprocess, sys, tempfile
+variant = sys.argv[1]
+repo = pathlib.Path.cwd().parent
+answers = repo / 'data/copier' / ('answers-%s.yaml' % variant)
+sentinels = {
+  'LICENSE.txt': 'CONSUMER-LICENSE' + chr(10),
+  '.editorconfig': 'CONSUMER-EDITORCONFIG' + chr(10),
+  '.gitattributes': 'CONSUMER-ATTRS' + chr(10),
+  'README.md': '# Consumer readme' + chr(10),
+  'CHANGELOG.md': '# Consumer changelog' + chr(10),
+}
+with tempfile.TemporaryDirectory() as td:
+    dest = pathlib.Path(td) / 'dest'
+    dest.mkdir()
+    for rel, text in sentinels.items():
+        (dest / rel).write_text(text)
+    (dest / '.gitignore').write_text('consumer-ignore-line' + chr(10))
+    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', '--vcs-ref', 'HEAD', str(repo), str(dest), '--data-file', str(answers)], check=True, capture_output=True, text=True)
+    for rel, text in sentinels.items():
+        assert (dest / rel).read_text() == text, rel
+    assert (dest / '.auxiliary/configuration/copier-answers.yaml').is_file()
+    assert (dest / '.gitignore').read_text().startswith('.env'), 'ignore overwrite semantics changed'
+print('first-copy preservation OK: variant=%s' % variant)
+''',
+  "{variant}",
+]
+cwd = "{template_directory}"
+
+# Fresh-render-with-agents class: agents copy plus populate must leave
+# the openspec placeholder resolvable and delete no package-free files.
+[[commands]]
+args = [
+  "python3",
+  "-c",
+  '''
+import os, pathlib, shutil, subprocess, sys, tarfile, tempfile
+variant = sys.argv[1]
+if variant != 'agents':
+    print('agents fixture skipped for variant %s' % variant)
+    raise SystemExit(0)
+d = pathlib.Path(sys.argv[2])
+src = os.environ.get('AGENTS_COMMON_SRC', '')
+assert src, 'AGENTS_COMMON_SRC is required for the agents variant'
+agentsmgr = os.environ.get('AGENTSMGR_BIN') or shutil.which('agentsmgr')
+assert agentsmgr, 'agentsmgr binary not found (set AGENTSMGR_BIN)'
+def snapshot():
+    skip = ('.venv', '.auxiliary/caches', '.auxiliary/artifacts')
+    return {str(p.relative_to(d)) for p in d.rglob('*') if p.is_file() and not p.is_symlink() and not str(p.relative_to(d)).startswith(skip)}
+before = snapshot()
+subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', '--vcs-ref', 'HEAD', src, str(d), '-d', 'project_name=agents-fixture'], check=True, capture_output=True, text=True)
+with tempfile.TemporaryDirectory() as td:
+    archive = pathlib.Path(td) / 'distribution.tar'
+    with open(archive, 'wb') as fh:
+        subprocess.run(['git', '-C', src, 'archive', 'HEAD', 'distribution'], stdout=fh, check=True)
+    with tarfile.open(archive) as tf:
+        tf.extractall(td)
+    subprocess.run([agentsmgr, 'populate', 'project', str(pathlib.Path(td) / 'distribution'), str(d)], check=True, capture_output=True, text=True)
+link = d / 'openspec'
+assert link.is_symlink(), 'openspec symlink missing after populate'
+assert link.resolve().is_dir(), 'openspec symlink target missing'
+assert (d / 'documentation/architecture/openspec/.gitkeep').is_file()
+after = snapshot()
+assert before <= after, before - after
+for rel in ('pyproject.toml', 'documentation/conf.py', '.auxiliary/configuration/copier-answers--agents.yaml'):
+    assert (d / rel).is_file(), rel
+assert (d / '.copier-answers.yml').is_file() or (d / '.auxiliary/configuration/copier-answers.yaml').is_file(), 'base answers file missing'
+print('agents populate fixture OK')
+''',
+  "{variant}",
+  "{project_directory}",
+]
+cwd = "{template_directory}"
