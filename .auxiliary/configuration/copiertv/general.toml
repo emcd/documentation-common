@@ -11,25 +11,29 @@
 # Variant answer files live at `data/copier/answers-*.yaml`, one per
 # consumer class: default (fresh standalone), infrastructure
 # (template/infrastructure root), custom-owner (non-default owner and
-# author), agents (fresh render plus agents populate). Presets carry the
-# full questionnaire: copiertv renders the `template` subdirectory
-# directly (the fleet pattern), so root copier.yaml defaults are not in
-# play during those renders and every question must be answered here.
-# Checks read answers from the variant file directly, never infer them
-# from markers.
+# author), agents (fresh render plus agents populate). Presets carry
+# only the answers each variant intentionally varies; questionnaire
+# defaults come from the root copier.yaml. Checks read answers from the
+# variant file directly, never infer them from markers.
 #
-# Consequence of subdir rendering: copiertv renders land their answers
-# at the default `.copier-answers.yml`. The byte-identical, sentinel,
-# and agents checks therefore render from a frozen snapshot of the
-# committed repository root (the real consumer path) and assert the
-# sole base answers file at `.auxiliary/configuration/copier-answers.yaml`
-# plus its recorded source provenance there.
+# Rendering source is the repository root at exact HEAD
+# (`template-directory = "."` plus `vcs-ref`), so every render goes
+# through the real consumer path: root copier.yaml questions, defaults
+# and validators, `_subdirectory`, and the sole base answers file at
+# `.auxiliary/configuration/copier-answers.yaml`. (Rendering the
+# `template` subdirectory directly, the older fleet pattern, bypasses
+# the root copier.yaml entirely: defaults and validators never apply
+# and answers land at the default `.copier-answers.yml`.) The
+# byte-identical, sentinel, and agents checks additionally render from
+# a frozen git-archive snapshot of committed HEAD and verify recorded
+# source provenance.
 
 [answers]
 directory = "data/copier"
 
 [options]
-template-directory = "template"
+template-directory = "."
+vcs-ref = "HEAD"
 preserve = false
 unsafe = false
 
@@ -42,7 +46,9 @@ args = [
 import ast, pathlib, re, sys, tomllib, urllib.request, yaml
 d = pathlib.Path(sys.argv[1])
 variant = sys.argv[2]
-repo = pathlib.Path.cwd().parent
+repo = pathlib.Path.cwd()
+if not (repo / 'data/copier').is_dir():
+    repo = pathlib.Path.cwd().parent
 answers = yaml.safe_load((repo / 'data/copier' / ('answers-%s.yaml' % variant)).read_text())
 name = answers['project_name']
 expected_files = [
@@ -59,9 +65,9 @@ for rel in ('.github', '.auxiliary/configuration/website.toml',
             '.auxiliary/configuration/doxite', 'documentation/common',
             'sources', '.pre-commit-config.yaml',
             '.auxiliary/scripts/check-fixup-push.py',
-            '.auxiliary/configuration/copier-answers.yaml'):
+            '.copier-answers.yml'):
     assert not (d / rel).exists(), rel
-assert (d / '.copier-answers.yml').is_file(), 'copiertv-render answers file missing'
+assert (d / '.auxiliary/configuration/copier-answers.yaml').is_file(), 'sole base answers file missing'
 surrogate_escape = re.compile(chr(92) * 2 + 'u[dD][89aAbBcCdDeEfF][0-9a-fA-F]{2}')
 for rel in ('pyproject.toml', 'documentation/conf.py', 'README.md',
             'documentation/index.md', 'documentation/maintenance.md'):
@@ -150,7 +156,9 @@ args = [
   '''
 import pathlib, subprocess, sys, tarfile, tempfile, yaml
 variant = sys.argv[1]
-repo = pathlib.Path.cwd().parent
+repo = pathlib.Path.cwd()
+if not (repo / 'data/copier').is_dir():
+    repo = pathlib.Path.cwd().parent
 dirty = subprocess.run(['git', '-C', str(repo), 'status', '--porcelain', '--', 'template', 'copier.yaml', 'data/copier'], capture_output=True, text=True, check=True).stdout
 assert not dirty.strip(), 'template paths are dirty; commit or stash before validating: ' + dirty.replace(chr(10), '; ')
 def snapshot(td):
@@ -202,7 +210,9 @@ args = [
   '''
 import pathlib, subprocess, sys, tarfile, tempfile, yaml
 variant = sys.argv[1]
-repo = pathlib.Path.cwd().parent
+repo = pathlib.Path.cwd()
+if not (repo / 'data/copier').is_dir():
+    repo = pathlib.Path.cwd().parent
 dirty = subprocess.run(['git', '-C', str(repo), 'status', '--porcelain', '--', 'template', 'copier.yaml', 'data/copier'], capture_output=True, text=True, check=True).stdout
 assert not dirty.strip(), 'template paths are dirty; commit or stash before validating: ' + dirty.replace(chr(10), '; ')
 sentinels = {
@@ -255,7 +265,9 @@ variant = sys.argv[1]
 if variant != 'agents':
     print('agents fixture skipped for variant %s' % variant)
     raise SystemExit(0)
-repo = pathlib.Path.cwd().parent
+repo = pathlib.Path.cwd()
+if not (repo / 'data/copier').is_dir():
+    repo = pathlib.Path.cwd().parent
 dirty = subprocess.run(['git', '-C', str(repo), 'status', '--porcelain', '--', 'template', 'copier.yaml', 'data/copier'], capture_output=True, text=True, check=True).stdout
 assert not dirty.strip(), 'template paths are dirty; commit or stash before validating: ' + dirty.replace(chr(10), '; ')
 src = os.environ.get('AGENTS_COMMON_SRC', '')
