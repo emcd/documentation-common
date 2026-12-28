@@ -28,7 +28,7 @@ jobs:
     name: Validate Copier template (${{ matrix.variant }})
     runs-on: ubuntu-latest
     strategy:
-      fail-fast: true
+      fail-fast: false
       matrix:
         variant: ['default', 'infrastructure', 'custom-owner', 'agents']
 

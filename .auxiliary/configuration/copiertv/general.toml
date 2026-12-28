@@ -306,9 +306,21 @@ def populated(workdir, label, snap):
     config_entries = {str(p.relative_to(proj / '.auxiliary/configuration')) for p in (proj / '.auxiliary/configuration').rglob('*') if p.is_file()}
     assert config_entries == {'copier-answers.yaml', 'pre-commit.yaml'}, config_entries
     before = snapshot_files(proj)
-    subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', '--vcs-ref', agents_sha, src, str(proj), '-d', 'project_name=agents-fixture'], check=True, capture_output=True, text=True)
+    # Render the overlay from a frozen archive snapshot at the recorded
+    # exact ref, not by cloning the (possibly shallow) source checkout:
+    # Copier's clone handling of shallow sources is fragile in CI.
+    agents_snap = workdir / (label + '-agents-src')
+    agents_snap.mkdir()
+    agents_archive = workdir / (label + '-agents.tar')
+    with open(agents_archive, 'wb') as fh:
+        subprocess.run(['git', '-C', src, 'archive', agents_sha], stdout=fh, check=True)
+    with tarfile.open(agents_archive) as tf:
+        tf.extractall(agents_snap)
+    proc = subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', str(agents_snap), str(proj), '-d', 'project_name=agents-fixture'], capture_output=True, text=True)
+    if proc.returncode != 0:
+        raise AssertionError('agents copy failed:\n' + proc.stdout + proc.stderr)
     overlay_answers = yaml.safe_load((proj / '.auxiliary/configuration/copier-answers--agents.yaml').read_text())
-    assert overlay_answers.get('_src_path') == src, overlay_answers.get('_src_path')
+    assert overlay_answers.get('_src_path') == str(agents_snap), overlay_answers.get('_src_path')
     assert overlay_answers.get('project_name') == base_answers.get('project_name'), (overlay_answers.get('project_name'), base_answers.get('project_name'))
     distdir = workdir / (label + '-dist')
     distdir.mkdir()
