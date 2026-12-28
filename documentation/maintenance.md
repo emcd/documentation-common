@@ -22,6 +22,22 @@ uv run --with sphinx --with furo --with myst-parser \
 
 The build must complete with zero warnings.
 
+## Validating the template
+
+The Copier template source (`copier.yaml` plus `template/`) is
+validated with copiertv against named variants in `data/copier/`
+(fresh standalone, infrastructure root, custom owner, and the
+agents-populate class):
+
+```sh
+copiertv --configfile .auxiliary/configuration/copiertv/general.toml validate default
+python3 tests/update_fixtures.py
+```
+
+The agents variant additionally needs `AGENTS_COMMON_SRC` (an
+agents-common checkout) and an `agentsmgr` binary. In CI,
+`.github/workflows/validate-template.yaml` runs the same checks.
+
 ## Workflow
 
 - Design discussion goes through OpenSpec changes; implementation is gated

@@ -17,10 +17,10 @@
 ## 4. Ownership contract and template authoring (gated: reviewed contract plus chosen toolchain default; no merges, no registry actions)
 
 - [x] 4.2 Author the neutral template scaffold (Sphinx site, answers files, validation wiring) with the chosen default toolchain
-- [ ] 4.3 Add named render fixtures per consumer class AND update fixtures (local-only, upstream-only, and conflicting edits with surfaced conflicts and no silent loss)
-- [ ] 4.4 Verify fresh renders build docs without installing or importing a project package, with no publish surface, and populated outputs byte-identical scoped to exact refs, answers, and output sets
-- [ ] 4.5 Verify template update preserves consumer-owned files per the contract, including conflict surfacing
-- [ ] 4.6 Verify shared-docs URL compliance against the real inventory (canonical v1 links, objects.inv resolution, no copied standards)
+- [x] 4.3 Add named render fixtures per consumer class AND update fixtures (local-only, upstream-only, and conflicting edits with surfaced conflicts and no silent loss)
+- [x] 4.4 Verify fresh renders build docs without installing or importing a project package, with no publish surface, and populated outputs byte-identical scoped to exact refs, answers, and output sets
+- [x] 4.5 Verify template update preserves consumer-owned files per the contract, including conflict surfacing
+- [x] 4.6 Verify shared-docs URL compliance against the real inventory (canonical v1 links, objects.inv resolution, no copied standards)
 
 ## 5. Review and cutover (gated: staged proof plus Tier-1/Tier-2 review plus operator approval per move; CI evidence is not push or dispatch permission)
 

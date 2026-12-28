@@ -1,0 +1,76 @@
+name: copier
+
+on:
+  pull_request:
+    branches: ['*']
+    paths:
+      - '.auxiliary/configuration/copiertv/**'
+      - 'copier.yaml'
+      - 'data/copier/**'
+      - 'template/**'
+      - 'tests/update_fixtures.py'
+  push:
+    branches:
+      - master
+    paths:
+      - '.auxiliary/configuration/copiertv/**'
+      - 'copier.yaml'
+      - 'data/copier/**'
+      - 'template/**'
+      - 'tests/update_fixtures.py'
+  workflow_dispatch: {}
+
+jobs:
+
+  validate_template:
+    name: Validate Copier template (${{ matrix.variant }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        variant: ['default', 'infrastructure', 'custom-owner', 'agents']
+
+    steps:
+
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      - name: Check Out Agents Common (fixture source)
+        uses: actions/checkout@v7
+        with:
+          repository: emcd/agents-common
+          path: .fixtures/agents-common
+
+      - name: Prepare Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Validator Dependencies
+        run: pip install copiertv uv "emcd-agents>=1.0a21"
+
+      - name: Validate Variant
+        env:
+          AGENTS_COMMON_SRC: ${{ github.workspace }}/.fixtures/agents-common
+          AGENTSMGR_BIN: agentsmgr
+        run: copiertv --configfile .auxiliary/configuration/copiertv/general.toml validate ${{ matrix.variant }}
+
+  update_fixtures:
+    name: Validate template update fixtures
+    runs-on: ubuntu-latest
+
+    steps:
+
+      - name: Check Out
+        uses: actions/checkout@v7
+
+      - name: Prepare Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Copier
+        run: pip install copier
+
+      - name: Run Update Fixtures
+        run: python3 tests/update_fixtures.py
