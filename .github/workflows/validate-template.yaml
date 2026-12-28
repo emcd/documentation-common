@@ -34,17 +34,20 @@ jobs:
 
     steps:
 
+      # Both checkouts are siblings inside the workspace: a nested
+      # checkout makes Copier's HEAD root copies fail on the nested
+      # .git, and actions/checkout rejects paths outside the workspace.
       - name: Check Out
         uses: actions/checkout@v7
+        with:
+          path: documentation-common
 
-      # Sibling checkout OUTSIDE this source tree: a nested checkout
-      # makes Copier's HEAD root copies fail on the nested .git.
       - name: Check Out Agents Common (fixture source)
         if: matrix.variant == 'agents'
         uses: actions/checkout@v7
         with:
           repository: emcd/agents-common
-          path: ../agents-common-fixture
+          path: agents-common-fixture
 
       - name: Prepare Python
         uses: actions/setup-python@v5
@@ -55,8 +58,9 @@ jobs:
         run: pip install copiertv uv "emcd-agents>=1.0a21"
 
       - name: Validate Variant
+        working-directory: documentation-common
         env:
-          AGENTS_COMMON_SRC: ${{ github.workspace }}/../agents-common-fixture
+          AGENTS_COMMON_SRC: ${{ github.workspace }}/agents-common-fixture
           AGENTSMGR_BIN: agentsmgr
         run: copiertv --configfile .auxiliary/configuration/copiertv/general.toml validate ${{ matrix.variant }}
 

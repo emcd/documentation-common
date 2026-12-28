@@ -50,6 +50,11 @@ def make_project(work, label):
          '--vcs-ref', 'HEAD', str(src), str(proj),
          '-d', f'project_name=uf-{label}',
          '-d', 'description=Update fixture project.'])
+    for rel in ('.auxiliary/agents', '.auxiliary/configuration/coders',
+                '.auxiliary/configuration/copier-answers--agents.yaml',
+                'openspec'):
+        target = proj / rel
+        assert not target.exists() and not target.is_symlink(), rel
     run(['git', 'init', '-q'], cwd=proj)
     git_identity(proj)
     commit_all(proj, 'initial render')

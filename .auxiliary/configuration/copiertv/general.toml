@@ -65,9 +65,13 @@ for rel in ('.github', '.auxiliary/configuration/website.toml',
             '.auxiliary/configuration/doxite', 'documentation/common',
             'sources', '.pre-commit-config.yaml',
             '.auxiliary/scripts/check-fixup-push.py',
-            '.copier-answers.yml'):
-    assert not (d / rel).exists(), rel
+            '.auxiliary/agents', '.auxiliary/configuration/coders',
+            '.auxiliary/configuration/copier-answers--agents.yaml',
+            'openspec', '.copier-answers.yml'):
+    assert not (d / rel).exists() and not (d / rel).is_symlink(), rel
 assert (d / '.auxiliary/configuration/copier-answers.yaml').is_file(), 'sole base answers file missing'
+config_entries = {str(p.relative_to(d / '.auxiliary/configuration')) for p in (d / '.auxiliary/configuration').rglob('*') if p.is_file()}
+assert config_entries == {'copier-answers.yaml', 'pre-commit.yaml'}, config_entries
 surrogate_escape = re.compile(chr(92) * 2 + 'u[dD][89aAbBcCdDeEfF][0-9a-fA-F]{2}')
 for rel in ('pyproject.toml', 'documentation/conf.py', 'README.md',
             'documentation/index.md', 'documentation/maintenance.md'):
@@ -295,10 +299,17 @@ def populated(workdir, label, snap):
     assert base_answers.get('_src_path') == str(snap), base_answers.get('_src_path')
     assert base_answers.get('project_name') == 'agents-fixture', base_answers
     assert not (proj / '.copier-answers.yml').exists()
+    for rel in ('.auxiliary/agents', '.auxiliary/configuration/coders',
+                '.auxiliary/configuration/copier-answers--agents.yaml',
+                'openspec'):
+        assert not (proj / rel).exists() and not (proj / rel).is_symlink(), rel
+    config_entries = {str(p.relative_to(proj / '.auxiliary/configuration')) for p in (proj / '.auxiliary/configuration').rglob('*') if p.is_file()}
+    assert config_entries == {'copier-answers.yaml', 'pre-commit.yaml'}, config_entries
     before = snapshot_files(proj)
     subprocess.run(['copier', 'copy', '--defaults', '--trust', '--skip-tasks', '--overwrite', '--vcs-ref', agents_sha, src, str(proj), '-d', 'project_name=agents-fixture'], check=True, capture_output=True, text=True)
     overlay_answers = yaml.safe_load((proj / '.auxiliary/configuration/copier-answers--agents.yaml').read_text())
     assert overlay_answers.get('_src_path') == src, overlay_answers.get('_src_path')
+    assert overlay_answers.get('project_name') == base_answers.get('project_name'), (overlay_answers.get('project_name'), base_answers.get('project_name'))
     distdir = workdir / (label + '-dist')
     distdir.mkdir()
     archive = workdir / (label + '-distribution.tar')
